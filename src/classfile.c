@@ -29,6 +29,9 @@ u32 parse_u32(jvm_class_file* cf) {
             | (parse_u16(cf) & 0xFFFFFFFF);
 }
 
+
+
+
 void cf_parse_header(jvm_class_file* cf) {
     cf->header.magic_number = parse_u32(cf);
     ERROR_CHECK(cf->header.magic_number != 0xCAFEBABE, "Invalid magic number", exit(EXIT_FAILURE));
@@ -83,12 +86,53 @@ void cf_parse_interfaces(jvm_class_file* cf) {
 
 }
 
+bool check_field_flags(u16 flags, jvm_class_file* cf) {
+    if ((flags & 1) || ((flags >> 1) & 1)
+        || (flags >> 2) & 1) {
+            if (!((flags & 1) ^ ((flags >> 1) & 1)
+                ^ ((flags >> 2) & 1)) 
+            || ((flags & 1) && ((flags >> 1) & 1)
+            && ((flags >> 2) & 1))) return false;
+        }
+    if ((cf->cf_access_flags >> 9) & 1) {
+        if (!((flags & 1) && ((flags >> 3) & 1)
+            && ((flags >> 4) & 1))) return false;
+        if (((flags >> 1) & 1) || ((flags >> 2) & 1)
+            || ((flags >> 6) & 1) || ((flags >> 7) & 1)
+            || ((flags >> 13) & 1)) return false;
+    }
+
+    return true;    
+}
+
+
+jvm_member make_field(jvm_class_file *cf){
+    jvm_member member = {0};
+    member.m_access_flags = parse_u16(cf);
+    ERROR_CHECK(!check_field_flags(member.m_access_flags, cf),
+                "Invalid field access flags", exit(EXIT_FAILURE));
+    member.name_index = parse_u16(cf);
+    ERROR_CHECK(cf->pool.entries[member.name_index].tag
+                != TYPE_UTF8, "Invalid field name index",
+                exit(EXIT_FAILURE));
+    member.descriptor_info = parse_u16(cf);
+    ERROR_CHECK(cf->pool.entries[member.descriptor_info].tag
+                != TYPE_UTF8, "Invalid field descriptor count",
+                exit(EXIT_FAILURE));
+    member.attribute_count = parse_u16(cf);
+    
+    // attribute stuff
+    
+}
+
 void cf_parse_fields(jvm_class_file* cf) {
     u16 field_count = parse_u16(cf);
     cf->field_count = field_count;
-    cf->fields = (jvm_member *)malloc(sizeof(jvm_member) * cf->field_count);
+    void* temp = malloc(sizeof(jvm_member) * cf->field_count);
+    ERROR_CHECK(temp == NULL, "Could not alloc memory", exit(EXIT_FAILURE));
+    cf->fields = temp; 
     for (usz i = 0; i < cf->field_count; i++) {
-                
+         
     }
 
 
