@@ -3,19 +3,14 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-
 int main(int argc, char** args) { 
     ERROR_CHECK(argc != 2, "Invalid number of arguments", return 1;);
 
     const char* filename = args[1];
 
-    FILE* file = fopen(filename, "rb");
+    auto file = fopen(filename, "rb");
     
-    if (file == NULL) {
-        fprintf(stderr, "Error: Could not open .class file");
-        return 1;
-    }
-    
+    ERROR_CHECK(file == NULL, "Could not open .class file",return 1);
 
     fseek(file, 0, SEEK_END);
     u64 size = ftell(file);
