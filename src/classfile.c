@@ -129,7 +129,7 @@ void cf_parse_fields(jvm_class_file* cf) {
     u16 field_count = parse_u16(cf);
     cf->field_count = field_count;
     void* temp = malloc(sizeof(jvm_member) * cf->field_count);
-    ERROR_CHECK(temp == NULL, "Could not alloc memory", exit(EXIT_FAILURE));
+    ERROR_CHECK(temp == nullptr, "Could not alloc memory", exit(EXIT_FAILURE));
     cf->fields = temp; 
     for (usz i = 0; i < cf->field_count; i++) {
          

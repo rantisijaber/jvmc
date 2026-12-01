@@ -3,14 +3,20 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+
+
+#if !defined(__STDC_VERSION__) || __STDC_VERSION__ < 202311L
+#error "Needs to use C23"
+#endif
+
 int main(int argc, char** args) { 
-    ERROR_CHECK(argc != 2, "Invalid number of arguments", return 1;);
+    ERROR_CHECK(argc != 2, "Invalid number of arguments", return 1);
 
     const char* filename = args[1];
 
     auto file = fopen(filename, "rb");
     
-    ERROR_CHECK(file == NULL, "Could not open .class file",return 1);
+    ERROR_CHECK(file == nullptr, "Could not open .class file",return 1);
 
     fseek(file, 0, SEEK_END);
     u64 size = ftell(file);
