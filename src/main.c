@@ -22,7 +22,9 @@ int main(int argc, char** args) {
     u64 size = ftell(file);
     rewind(file);
 
-    u8* buffer = (u8 *)malloc(size);
+    auto temp = malloc(size);
+    ERROR_CHECK(temp == nullptr, "Could not allocate mem", return 1);
+    auto buffer = (u8 *) temp;
     
     
     usz bytes_read = fread(buffer, 1, size, file);

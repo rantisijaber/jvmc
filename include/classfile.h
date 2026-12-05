@@ -8,7 +8,7 @@
 typedef struct jvm_header jvm_header;
 typedef struct jvm_member jvm_member;
 typedef struct jvm_class_file jvm_class_file;
-
+typedef struct jvm_attribute jvm_attribute;
 
 struct jvm_header {
     u32 magic_number;
@@ -17,11 +17,27 @@ struct jvm_header {
     u16 constant_pool_count;
 };
 
+struct jvm_attribute {
+    u16 name_index;
+    u32 length;
+    jr_string_view info;
+};
+
+
+#define make_attribute(name_index, length)                                      \
+   (jvm_attribute) {                                                            \
+        .name_index = name_index,                                               \
+        .length = length,                                                       \
+        .info = sv_substring(cf->bytecode, name_index, name_index + length - 1) \
+    }                                                                          \
+
+
 struct jvm_member {
     u16 m_access_flags;
     u16 name_index;
     u16 descriptor_info;
     u16 attribute_count;
+    jvm_attribute* attributes;
 };
 
 jvm_member make_member(jvm_class_file* cf);

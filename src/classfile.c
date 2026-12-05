@@ -120,9 +120,18 @@ jvm_member make_field(jvm_class_file *cf){
                 != TYPE_UTF8, "Invalid field descriptor count",
                 exit(EXIT_FAILURE));
     member.attribute_count = parse_u16(cf);
-    
+    void* temp = malloc(sizeof(jvm_attribute) * member.attribute_count);
+    ERROR_CHECK(temp == nullptr, "Could not allocate mem", exit(EXIT_FAILURE));
+
+    member.attributes = (jvm_attribute *) temp;
+    for (usz i = 0; i < member.attribute_count; i++) {
+        u16 name_index = parse_u16(cf);
+        u32 length = parse_u32(cf);
+        member.attributes[i] = make_attribute(name_index, length);     
+        cf->pos += length;
+    }
     // attribute stuff
-    
+    return member;    
 }
 
 void cf_parse_fields(jvm_class_file* cf) {
@@ -132,7 +141,7 @@ void cf_parse_fields(jvm_class_file* cf) {
     ERROR_CHECK(temp == nullptr, "Could not alloc memory", exit(EXIT_FAILURE));
     cf->fields = temp; 
     for (usz i = 0; i < cf->field_count; i++) {
-         
+        cf->fields[i] = make_field(cf); 
     }
 
 
