@@ -53,6 +53,8 @@ struct jvm_class_file {
     u16 field_count;
     u16 method_count;
     u16 cf_access_flags;
+    u16 attribute_count;
+    jvm_attribute* attributes;
     u16* interface_indices;
     jvm_member* fields;
     jvm_member* methods;
@@ -72,6 +74,8 @@ void cf_parse_this_super(jvm_class_file* cf);
 void cf_parse_interfaces(jvm_class_file* cf);
 void cf_parse_fields(jvm_class_file* cf);
 void cf_parse_methods(jvm_class_file* cf);
+void cf_parse_conpool(jvm_class_file* cf);
+void cf_parse_attributes(jvm_class_file* cf);
 void cf_parse(jvm_class_file* cf);
 void cf_destroy(jvm_class_file* cf);
 

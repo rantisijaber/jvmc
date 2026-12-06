@@ -8,12 +8,27 @@
 
 void cf_parse(jvm_class_file* cf) {
     cf_parse_header(cf);
+// add error check
+    auto temp = malloc(sizeof(constant_pool_entry) 
+                                    * cf->header.constant_pool_count + 1);
+    ERROR_CHECK(temp == nullptr,"Could not alloc memory", exit(EXIT_FAILURE));
     cf->pool = (jvm_constant_pool) {
-       .entries = (constant_pool_entry*)malloc(sizeof(constant_pool_entry) 
-                                    * cf->header.constant_pool_count + 1),
+       .entries = (constant_pool_entry*) temp,
         .pos = 1
     };
-    cf->pool.entries[0].tag = TYPE_IND0; 
+    cf->pool.entries[0].tag = TYPE_IND0;
+    cf_parse_conpool(cf);
+    cf_parse_access_flags(cf);
+    cf_parse_this_super(cf);
+    cf_parse_interfaces(cf);
+    cf_parse_fields(cf);
+
+    // methods next
+
+    cf_parse_methods(cf);
+    cf_parse_attributes(cf);    
+
+
 }
 
 
@@ -120,7 +135,7 @@ jvm_member make_field(jvm_class_file *cf){
                 != TYPE_UTF8, "Invalid field descriptor count",
                 exit(EXIT_FAILURE));
     member.attribute_count = parse_u16(cf);
-    void* temp = malloc(sizeof(jvm_attribute) * member.attribute_count);
+    auto temp = malloc(sizeof(jvm_attribute) * member.attribute_count);
     ERROR_CHECK(temp == nullptr, "Could not allocate mem", exit(EXIT_FAILURE));
 
     member.attributes = (jvm_attribute *) temp;
@@ -134,10 +149,12 @@ jvm_member make_field(jvm_class_file *cf){
     return member;    
 }
 
+
+
 void cf_parse_fields(jvm_class_file* cf) {
     u16 field_count = parse_u16(cf);
     cf->field_count = field_count;
-    void* temp = malloc(sizeof(jvm_member) * cf->field_count);
+    auto temp = malloc(sizeof(jvm_member) * cf->field_count);
     ERROR_CHECK(temp == nullptr, "Could not alloc memory", exit(EXIT_FAILURE));
     cf->fields = temp; 
     for (usz i = 0; i < cf->field_count; i++) {
@@ -154,7 +171,7 @@ void conpool_append(jvm_constant_pool* conpool, constant_pool_entry entry) {
 
 
 
-void conpool_parse(jvm_class_file* cf) {
+void cf_parse_conpool(jvm_class_file* cf) {
    for (usz i = 1; i < cf->header.constant_pool_count; i++) {
         u8 tag = cf->bytecode.data[i];
         cf->pos++;
@@ -224,3 +241,87 @@ void conpool_parse(jvm_class_file* cf) {
     } 
 }
 
+bool check_method_flags(u16 flags, jvm_class_file* cf) {
+    if ((flags & 1) || ((flags >> 1) & 1)
+        || ((flags >> 2) & 1)) {
+            if (!((flags & 1) ^ ((flags >> 1) & 1)
+                ^ ((flags >> 2) & 1)) 
+            || ((flags & 1) && ((flags >> 1) & 1)
+            && ((flags >> 2) & 1))) return false;
+        }
+    if (cf->header.major < 52 && !((flags & 1) || (flags >> 1) & 1)) return false;
+
+    if ((cf->cf_access_flags >> 9) & 1) {
+       if (((flags >> 2) & 1) || ((flags >> 4) & 1)
+            || ((flags >> 5) & 1) || ((flags >> 8) & 1)) return false;
+        
+    }
+
+    if ((cf->cf_access_flags >> 10) & 1) {
+      if (((flags >> 1) & 1) || ((flags >> 3) & 1)
+            || ((flags >> 4) & 1) || ((flags >> 5) & 1)
+            || ((flags >> 8) & 1)) return false;
+    }
+    return true;
+}
+
+jvm_member make_method(jvm_class_file *cf){
+    jvm_member member = {0};
+    member.m_access_flags = parse_u16(cf);
+    ERROR_CHECK(!check_method_flags(member.m_access_flags, cf),
+                "Invalid method access flags", exit(EXIT_FAILURE));
+    member.name_index = parse_u16(cf);
+    ERROR_CHECK(cf->pool.entries[member.name_index].tag
+                != TYPE_UTF8, "Invalid method name index",
+                exit(EXIT_FAILURE));
+    member.descriptor_info = parse_u16(cf);
+    ERROR_CHECK(cf->pool.entries[member.descriptor_info].tag
+                != TYPE_UTF8, "Invalid method descriptor info",
+                exit(EXIT_FAILURE));
+    member.attribute_count = parse_u16(cf);
+    auto temp = malloc(sizeof(jvm_attribute) * member.attribute_count);
+    ERROR_CHECK(temp == nullptr, "Could not allocate mem", exit(EXIT_FAILURE));
+
+    member.attributes = (jvm_attribute *) temp;
+    for (usz i = 0; i < member.attribute_count; i++) {
+        u16 name_index = parse_u16(cf);
+        u32 length = parse_u32(cf);
+        member.attributes[i] = make_attribute(name_index, length);     
+        cf->pos += length;
+    }
+    // attribute stuff
+    return member;    
+}
+
+void cf_parse_methods(jvm_class_file *cf) {
+    u16 method_count = parse_u16(cf);
+    cf->method_count = method_count;
+
+    auto temp = malloc(sizeof(jvm_member) * cf->method_count);
+    ERROR_CHECK(temp == nullptr, "Could not alloc memory", exit(EXIT_FAILURE));
+    cf->methods = temp;
+
+    for (usz i = 0; i < cf->method_count; i++) {
+        cf->methods[i] = make_method(cf);
+    }
+
+}
+
+
+void cf_parse_attributes(jvm_class_file* cf) {
+    u16 attribute_count = parse_u16(cf);
+    cf->attribute_count = attribute_count;
+
+    auto temp = malloc(sizeof(jvm_attribute) * cf->attribute_count);
+
+    ERROR_CHECK(temp == nullptr, "Could not allocate memory", exit(EXIT_FAILURE));
+
+    cf->attributes = temp;
+    for (usz i = 0; i < attribute_count; i++) {
+        u16 name_index = parse_u16(cf);
+        u32 length = parse_u32(cf);
+        cf->attributes[i] = make_attribute(name_index, length);
+        
+        cf->pos += length;
+    }
+}
