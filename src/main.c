@@ -24,7 +24,7 @@ int main(int argc, char** args) {
 
     auto temp = malloc(size);
     ERROR_CHECK(temp == nullptr, "Could not allocate mem", return 1);
-    auto buffer = (u8 *) temp;
+    u8* buffer = (u8 *) temp;
     
     
     usz bytes_read = fread(buffer, 1, size, file);
@@ -39,7 +39,7 @@ int main(int argc, char** args) {
 
     jvm_class_file cf = { .bytecode = sv };
     
-    cf_parse_header(&cf);
+    cf_parse(&cf);
     printf("0x%08X\n", cf.header.magic_number);
 
     return 0; 

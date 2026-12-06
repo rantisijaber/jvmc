@@ -4,6 +4,14 @@
 #include <stdlib.h>
 #include <stdio.h>
 
+void cf_parse_access_flags(jvm_class_file* cf);
+void cf_parse_header(jvm_class_file* cf);
+void cf_parse_this_super(jvm_class_file* cf);
+void cf_parse_interfaces(jvm_class_file* cf);
+void cf_parse_fields(jvm_class_file* cf);
+void cf_parse_methods(jvm_class_file* cf);
+void cf_parse_conpool(jvm_class_file* cf);
+void cf_parse_attributes(jvm_class_file* cf);
 
 
 void cf_parse(jvm_class_file* cf) {
