@@ -160,8 +160,7 @@ jvm_member make_field(jvm_class_file *cf){
 
 
 void cf_parse_fields(jvm_class_file* cf) {
-    u16 field_count = parse_u16(cf);
-    cf->field_count = field_count;
+    cf->field_count = parse_u16(cf);
     auto temp = malloc(sizeof(jvm_member) * cf->field_count);
     ERROR_CHECK(temp == nullptr, "Could not alloc memory", exit(EXIT_FAILURE));
     cf->fields = temp; 
@@ -302,8 +301,7 @@ jvm_member make_method(jvm_class_file *cf){
 }
 
 void cf_parse_methods(jvm_class_file *cf) {
-    u16 method_count = parse_u16(cf);
-    cf->method_count = method_count;
+    cf->method_count = parse_u16(cf);
 
     auto temp = malloc(sizeof(jvm_member) * cf->method_count);
     ERROR_CHECK(temp == nullptr, "Could not alloc memory", exit(EXIT_FAILURE));
@@ -317,15 +315,14 @@ void cf_parse_methods(jvm_class_file *cf) {
 
 
 void cf_parse_attributes(jvm_class_file* cf) {
-    u16 attribute_count = parse_u16(cf);
-    cf->attribute_count = attribute_count;
+    cf->attribute_count = parse_u16(cf);
 
     auto temp = malloc(sizeof(jvm_attribute) * cf->attribute_count);
 
     ERROR_CHECK(temp == nullptr, "Could not allocate memory", exit(EXIT_FAILURE));
 
     cf->attributes = temp;
-    for (usz i = 0; i < attribute_count; i++) {
+    for (usz i = 0; i < cf->attribute_count; i++) {
         u16 name_index = parse_u16(cf);
         u32 length = parse_u32(cf);
         cf->attributes[i] = make_attribute(name_index, length);

@@ -40,7 +40,6 @@ int main(int argc, char** args) {
     jvm_class_file cf = { .bytecode = sv };
     
     cf_parse(&cf);
-    printf("0x%08X\n", cf.header.magic_number);
 
     return 0; 
 
