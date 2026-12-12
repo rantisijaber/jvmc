@@ -21,7 +21,7 @@ void cf_parse(jvm_class_file* cf) {
                                     * cf->header.constant_pool_count + 1);
     ERROR_CHECK(temp == nullptr,"Could not alloc memory", exit(EXIT_FAILURE));
     cf->pool = (jvm_constant_pool) {
-       .entries = (constant_pool_entry*) temp,
+        .entries = (constant_pool_entry*) temp,
         .pos = 1
     };
     cf->pool.entries[0].tag = TYPE_IND0;
@@ -150,7 +150,7 @@ jvm_member make_field(jvm_class_file *cf){
     for (usz i = 0; i < member.attribute_count; i++) {
         u16 name_index = parse_u16(cf);
         u32 length = parse_u32(cf);
-        member.attributes[i] = make_attribute(name_index, length);     
+        member.attributes[i] = make_attribute(cf->pos, name_index, length);     
         cf->pos += length;
     }
     // attribute stuff
@@ -273,7 +273,7 @@ bool check_method_flags(u16 flags, jvm_class_file* cf) {
 }
 
 jvm_member make_method(jvm_class_file *cf){
-    jvm_member member = {0};
+    jvm_member member = {.kind = METHOD};
     member.m_access_flags = parse_u16(cf);
     ERROR_CHECK(!check_method_flags(member.m_access_flags, cf),
                 "Invalid method access flags", exit(EXIT_FAILURE));
@@ -293,10 +293,30 @@ jvm_member make_method(jvm_class_file *cf){
     for (usz i = 0; i < member.attribute_count; i++) {
         u16 name_index = parse_u16(cf);
         u32 length = parse_u32(cf);
-        member.attributes[i] = make_attribute(name_index, length);     
-        cf->pos += length;
+            
+        
+        usz prev_pos = cf->pos;
+             
+        if (sv_equals(cf->pool.entries[name_index].val_utf8, SV_LITERAL("Code"))){
+            
+            member.code.max_stack = parse_u16(cf);
+            member.code.max_locals = parse_u16(cf);
+            member.code.code_length = parse_u32(cf);
+            
+            auto temp = malloc(member.code.code_length);
+            ERROR_CHECK(temp == nullptr, "Could not alloc mem", exit(EXIT_FAILURE));
+            member.code.code_bytes = temp;
+
+            for (usz i = 0; i < member.code.code_length; i++) {
+                member.code.code_bytes[i] = cf->bytecode.data[cf->pos++];
+            }
+        } 
+
+
+    member.attributes[i] = make_attribute(prev_pos, name_index, length);
+
     }
-    // attribute stuff
+
     return member;    
 }
 
@@ -325,7 +345,7 @@ void cf_parse_attributes(jvm_class_file* cf) {
     for (usz i = 0; i < cf->attribute_count; i++) {
         u16 name_index = parse_u16(cf);
         u32 length = parse_u32(cf);
-        cf->attributes[i] = make_attribute(name_index, length);
+        cf->attributes[i] = make_attribute(cf->pos, name_index, length);
         
         cf->pos += length;
     }
