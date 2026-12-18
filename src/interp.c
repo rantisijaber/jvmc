@@ -1,4 +1,7 @@
 #include "interp.h"
+#include "conpool.h"
+#include "jr_utils.h"
+#include <stdlib.h>
 
 
 jvm_thread make_thread(void) {
@@ -21,10 +24,24 @@ jvm_stack_frame make_frame(jvm_member* method,
         .opstack = values + method->code.max_locals,
         .stack_pointer = 0
     };
-// handle interp stuff here
 
     return frame;
 }
+
+void push_main(jvm_thread* thread, const jvm_class_file* cf) {
+    for (usz i = 0; i < cf->method_count; i++) {
+        jvm_member curr_method = cf->methods[i];
+        constant_pool_entry entry = cf->pool.entries[curr_method.name_index]; 
+        if (entry.tag == TYPE_UTF8 
+            && sv_equals(SV_LITERAL("main"), entry.val_utf8)) {
+            thread->frames[thread->frame_pointer++] = make_frame(&curr_method, &thread->thread_arena); 
+        }
+    }
+    ERROR_NCONDITION("Could not resolve main method",
+                    exit(EXIT_FAILURE));
+}
+void exec_frame(jvm_stack_frame* frame);
+
 
 
 void handle_push(const jvm_stack_frame* frame);

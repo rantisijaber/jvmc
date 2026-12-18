@@ -6,6 +6,7 @@
 
 constexpr usz MAX_FRAME_COUNT = 10'000;
 
+
 typedef union {
     i32 integer_value;
     f32 float_value;
@@ -30,7 +31,9 @@ typedef struct {
 jvm_thread make_thread(void);
 jvm_stack_frame make_frame(jvm_member* method,
                            jr_allocator* arena);
+void exec_frame(jvm_stack_frame* frame);
 
+void push_main(jvm_thread* thread, const jvm_class_file* cf);
 void handle_push(const jvm_stack_frame* frame);
 void handle_iload(const jvm_stack_frame* frame);
 void handle_istore(const jvm_stack_frame* frame);
