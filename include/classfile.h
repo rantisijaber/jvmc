@@ -52,6 +52,12 @@ typedef struct {
     exception_table* tables;
 } code_attribute;
 
+
+// typedef union {
+//
+//
+// } specific_attribute;
+
 struct jvm_member {
     member_kind kind;
     u16 m_access_flags;

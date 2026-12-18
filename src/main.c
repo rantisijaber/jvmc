@@ -6,7 +6,7 @@
 
 
 #if !defined(__STDC_VERSION__) || __STDC_VERSION__ < 202311L
-#error "Needs to use C23"
+    #error "use modern C buddy"
 #endif
 
 int main(int argc, char** args) { 
@@ -14,7 +14,7 @@ int main(int argc, char** args) {
 
     const char* filename = args[1];
 
-    auto file = fopen(filename, "rb");
+    void* file = fopen(filename, "rb");
     
     ERROR_CHECK(file == nullptr, "Could not open .class file",return 1);
 
@@ -22,7 +22,7 @@ int main(int argc, char** args) {
     u64 size = ftell(file);
     rewind(file);
 
-    auto temp = malloc(size);
+    void* temp = malloc(size);
     ERROR_CHECK(temp == nullptr, "Could not allocate mem", return 1);
     u8* buffer = (u8 *) temp;
     
