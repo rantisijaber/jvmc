@@ -17,9 +17,9 @@ void cf_parse_attributes(jvm_class_file* cf);
 void cf_parse(jvm_class_file* cf) {
     cf_parse_header(cf);
 // add error check
-    auto temp = malloc(sizeof(constant_pool_entry) 
+    auto temp = OS_ALLOC(sizeof(constant_pool_entry) 
                                     * cf->header.constant_pool_count + 1);
-    ERROR_CHECK(temp == nullptr,"Could not alloc memory", exit(EXIT_FAILURE));
+    ERROR_CHECK(temp == OS_ALLOC_FAILED,"Could not alloc memory", exit(EXIT_FAILURE));
     cf->pool = (jvm_constant_pool) {
         .entries = (constant_pool_entry*) temp,
         .pos = 1
@@ -96,7 +96,7 @@ void cf_parse_this_super(jvm_class_file* cf) {
 
 void cf_parse_interfaces(jvm_class_file* cf) {
     u16 interface_count = parse_u16(cf);
-    u16* interface_indices = (u16 *)malloc(sizeof(u16) * interface_count);
+    u16* interface_indices = (u16 *)OS_ALLOC(sizeof(u16) * interface_count);
     for (usz i = 0; i < interface_count; i++) {
         interface_indices[i] = parse_u16(cf);
         ERROR_CHECK(cf->pool.entries[interface_indices[i]].tag != TYPE_CLASS,
@@ -142,8 +142,8 @@ jvm_member make_field(jvm_class_file *cf){
                 != TYPE_UTF8, "Invalid field descriptor count",
                 exit(EXIT_FAILURE));
     member.attribute_count = parse_u16(cf);
-    auto temp = malloc(sizeof(jvm_attribute) * member.attribute_count);
-    ERROR_CHECK(temp == nullptr, "Could not allocate mem", exit(EXIT_FAILURE));
+    auto temp = OS_ALLOC(sizeof(jvm_attribute) * member.attribute_count);
+    ERROR_CHECK(temp == OS_ALLOC_FAILED, "Could not allocate mem", exit(EXIT_FAILURE));
 
     member.attributes = (jvm_attribute *) temp;
     for (usz i = 0; i < member.attribute_count; i++) {
@@ -160,8 +160,8 @@ jvm_member make_field(jvm_class_file *cf){
 
 void cf_parse_fields(jvm_class_file* cf) {
     cf->field_count = parse_u16(cf);
-    auto temp = malloc(sizeof(jvm_member) * cf->field_count);
-    ERROR_CHECK(temp == nullptr, "Could not alloc memory", exit(EXIT_FAILURE));
+    auto temp = OS_ALLOC(sizeof(jvm_member) * cf->field_count);
+    ERROR_CHECK(temp == OS_ALLOC_FAILED, "Could not alloc memory", exit(EXIT_FAILURE));
     cf->fields = temp; 
     for (usz i = 0; i < cf->field_count; i++) {
         cf->fields[i] = make_field(cf); 
@@ -285,8 +285,8 @@ jvm_member make_method(jvm_class_file *cf){
                 != TYPE_UTF8, "Invalid method descriptor info",
                 exit(EXIT_FAILURE));
     member.attribute_count = parse_u16(cf);
-    auto temp = malloc(sizeof(jvm_attribute) * member.attribute_count);
-    ERROR_CHECK(temp == nullptr, "Could not allocate mem", exit(EXIT_FAILURE));
+    auto temp = OS_ALLOC(sizeof(jvm_attribute) * member.attribute_count);
+    ERROR_CHECK(temp == OS_ALLOC_FAILED, "Could not allocate mem", exit(EXIT_FAILURE));
 
     member.attributes = (jvm_attribute *) temp;
     for (usz i = 0; i < member.attribute_count; i++) {
@@ -302,8 +302,8 @@ jvm_member make_method(jvm_class_file *cf){
             member.code.max_locals = parse_u16(cf);
             member.code.code_length = parse_u32(cf);
             
-            auto temp = malloc(member.code.code_length);
-            ERROR_CHECK(temp == nullptr, "Could not alloc mem", exit(EXIT_FAILURE));
+            auto temp = OS_ALLOC(member.code.code_length);
+            ERROR_CHECK(temp == OS_ALLOC_FAILED, "Could not alloc mem", exit(EXIT_FAILURE));
             member.code.code_bytes = temp;
 
             for (usz i = 0; i < member.code.code_length; i++) {
@@ -322,8 +322,8 @@ jvm_member make_method(jvm_class_file *cf){
 void cf_parse_methods(jvm_class_file *cf) {
     cf->method_count = parse_u16(cf);
 
-    auto temp = malloc(sizeof(jvm_member) * cf->method_count);
-    ERROR_CHECK(temp == nullptr, "Could not alloc memory", exit(EXIT_FAILURE));
+    auto temp = OS_ALLOC(sizeof(jvm_member) * cf->method_count);
+    ERROR_CHECK(temp == OS_ALLOC_FAILED, "Could not alloc memory", exit(EXIT_FAILURE));
     cf->methods = temp;
 
     for (usz i = 0; i < cf->method_count; i++) {
@@ -336,9 +336,9 @@ void cf_parse_methods(jvm_class_file *cf) {
 void cf_parse_attributes(jvm_class_file* cf) {
     cf->attribute_count = parse_u16(cf);
 
-    auto temp = malloc(sizeof(jvm_attribute) * cf->attribute_count);
+    auto temp = OS_ALLOC(sizeof(jvm_attribute) * cf->attribute_count);
 
-    ERROR_CHECK(temp == nullptr, "Could not allocate memory", exit(EXIT_FAILURE));
+    ERROR_CHECK(temp == OS_ALLOC_FAILED, "Could not allocate memory", exit(EXIT_FAILURE));
 
     cf->attributes = temp;
     for (usz i = 0; i < cf->attribute_count; i++) {
