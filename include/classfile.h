@@ -10,8 +10,46 @@ typedef struct jvm_member jvm_member;
 typedef struct jvm_class_file jvm_class_file;
 typedef struct jvm_attribute jvm_attribute;
 
+#define ALL_FLAGS(flags, masks) (((flags) & (masks))== (masks))
+
+typedef enum {
+    CLASS_PUBLIC     = 0x0001,
+    CLASS_FINAL      = 0x0010,
+    CLASS_SUPER      = 0x0020,
+    CLASS_INTERFACE  = 0x0200,
+    CLASS_ABSTRACT   = 0x0400,
+    CLASS_SYNTHETIC  = 0x1000,
+    CLASS_ANNOTATION = 0x2000,
+    CLASS_ENUM       = 0x4000,
+} class_flags;
 
 
+typedef enum {
+    FIELD_PUBLIC    = 0x0001,
+    FIELD_PRIVATE   = 0x0002,
+    FIELD_PROTECTED = 0x0004,
+    FIELD_STATIC    = 0x0008,
+    FIELD_FINAL     = 0x0010,
+    FIELD_VOLATILE  = 0x0040,
+    FIELD_TRANSIENT = 0x0080,
+    FIELD_SYNTHETIC = 0x1000,
+    FIELD_ENUM      = 0x4000,
+} field_flags;
+
+typedef enum {
+    METHOD_PUBLIC       = 0x0001,
+    METHOD_PRIVATE      = 0x0002,
+    METHOD_PROTECTED    = 0x0004,
+    METHOD_STATIC       = 0x0008,
+    METHOD_FINAL        = 0x0010,
+    METHOD_SYNCHRONIZED = 0x0020,
+    METHOD_BRIDGE       = 0x0040,
+    METHOD_VARARGS      = 0x0080,
+    METHOD_NATIVE       = 0x0100,
+    METHOD_ABSTRACT     = 0x0400,
+    METHOD_STRICT       = 0x0800,
+    METHOD_SYNTHETIC    = 0x1000,
+} method_flags;
 
 struct jvm_header {
     u32 magic_number;
@@ -27,12 +65,12 @@ struct jvm_attribute {
 };
 
 
-#define make_attribute(pos, name_index, length)                                      \
-   (jvm_attribute) {                                                            \
-        .name_index = name_index,                                               \
-        .length = length,                                                       \
+#define make_attribute(pos, name_index, length)                          \
+   (jvm_attribute) {                                                     \
+        .name_index = name_index,                                        \
+        .length = length,                                                \
         .info = sv_substring(cf->bytecode, pos, name_index + length - 1) \
-    }                                                                          \
+    }                                                                    \
 
 
 typedef enum { METHOD, FIELD } member_kind;

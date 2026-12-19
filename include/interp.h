@@ -19,6 +19,7 @@ typedef struct {
     svalue* opstack;
     svalue* locals;
     usz stack_pointer;
+    usz program_counter;
     jvm_member* method;
 } jvm_stack_frame;
 

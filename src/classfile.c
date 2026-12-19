@@ -69,7 +69,6 @@ void cf_parse_class_acc(jvm_class_file* cf) {
         ERROR_CHECK((!((acc_flags >> 10) & 1) 
             || ((acc_flags >> 4) & 1)
             || ((acc_flags >> 5) & 1)
-            || ((acc_flags >> 12) & 1)
             || ((acc_flags >> 14) & 1)), "Invalid access flags", exit(EXIT_FAILURE));
  
     } else ERROR_CHECK(((acc_flags >> 10) & 1) && 
@@ -122,7 +121,7 @@ bool check_field_flags(u16 flags, jvm_class_file* cf) {
             && ((flags >> 4) & 1))) return false;
         if (((flags >> 1) & 1) || ((flags >> 2) & 1)
             || ((flags >> 6) & 1) || ((flags >> 7) & 1)
-            || ((flags >> 13) & 1)) return false;
+            || ((flags >> 14) & 1)) return false;
     }
 
     return true;    
