@@ -52,11 +52,14 @@ void push_main(jvm_thread* thread, const jvm_class_file* cf) {
             && sv_equals(SV_LITERAL("([Ljava/lang/String;)V"), cf->pool.entries[curr_method.descriptor_info].val_utf8)) {
             
             thread->frames[thread->frame_pointer++] = make_frame(&curr_method, &thread->thread_arena); 
+            return;
         }
     }
     ERROR_NCONDITION("Could not resolve main method",
                     exit(EXIT_FAILURE));
 }
+
+
 void exec_frame(jvm_stack_frame* frame) {
     usz code_length = frame->method->code.code_length;
     for (usz i = 0; i < code_length; i++) {
