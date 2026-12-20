@@ -29,7 +29,9 @@ typedef struct {
     jr_allocator thread_arena;
 } jvm_thread;
 
+void interp_loop(jvm_class_file* cf);
 jvm_thread make_thread(void);
+void thread_destroy(jvm_thread* thread);
 jvm_stack_frame make_frame(jvm_member* method,
                            jr_allocator* arena);
 void exec_frame(jvm_stack_frame* frame);

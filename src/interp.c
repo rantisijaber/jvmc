@@ -1,16 +1,27 @@
 #include "interp.h"
 #include "classfile.h"
 #include "conpool.h"
-#include "jr_utils.h"
 #include <stdlib.h>
 
 
+void interp_loop(jvm_class_file* cf) {
+    jvm_thread thread = make_thread();
+    push_main(&thread, cf);
+    while (thread.frame_pointer != 0) {}
+}
+
 jvm_thread make_thread(void) {
-    return (jvm_thread) {
-        .frame_pointer = 0,
-        .frames = OS_ALLOC(MAX_FRAME_COUNT * sizeof(jvm_stack_frame)),
-        .thread_arena = make_allocator(arena, MiB(1))
-    };
+    jvm_thread result = { .thread_arena = make_allocator(arena, MiB(1))};
+    result.frame_pointer = 0;
+    result.frames = result.thread_arena.allocate(result.thread_arena.internal_allocator,
+                                                sizeof(jvm_stack_frame) * MAX_FRAME_COUNT);
+    return result;
+}
+
+void thread_destroy(jvm_thread* thread) {
+    thread->thread_arena.destroy(thread->thread_arena.internal_allocator);
+    thread->frame_pointer = 0;
+    thread->frames = nullptr;
 }
 
 jvm_stack_frame make_frame(jvm_member* method,

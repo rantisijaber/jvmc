@@ -22,8 +22,8 @@ int main(int argc, char** args) {
     u64 size = ftell(file);
     rewind(file);
 
-    void* temp = malloc(size);
-    ERROR_CHECK(temp == nullptr, "Could not allocate mem", return 1);
+    void* temp = OS_ALLOC(size);
+    ERROR_CHECK(temp == OS_ALLOC_FAILED, "Could not allocate mem", return 1);
     u8* buffer = (u8 *) temp;
     
     
