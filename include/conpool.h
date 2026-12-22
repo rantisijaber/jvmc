@@ -33,28 +33,7 @@ typedef enum ConstantType {
 
 
 
-ConstantType get_type(u8 tag)  {
-    switch (tag) {
-        case 1: return TYPE_UTF8;
-        case 3: return TYPE_INTEGER;
-        case 4: return TYPE_FLOAT;
-        case 5: return TYPE_LONG;
-        case 6: return TYPE_DOUBLE;
-        case 7: return TYPE_CLASS;
-        case 8: return TYPE_STRING;
-        case 9: return TYPE_FIELDREF;
-        case 10: return TYPE_METHODREF;
-        case 11: return TYPE_INTERFACE_METHODREF;
-        case 12: return TYPE_NAMEANDTYPE;
-        case 15: return TYPE_METHODHANDLE;
-        case 16: return TYPE_METHODTYPE;
-        case 17: return TYPE_DYNAMIC;
-        case 18: return TYPE_INVOKEDYNAMIC;
-        case 19: return TYPE_MODUL;
-        case 20: return TYPE_PACKAGE;
-        default: return TYPE_NONEXIST;
-    }
-}
+ConstantType get_type(u8 tag); 
 
 typedef struct {
     u8 kind;
