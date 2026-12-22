@@ -128,7 +128,8 @@ struct jvm_class_file {
     jvm_member* fields;
     jvm_member* methods;
     jr_string_view bytecode;
-    jvm_constant_pool pool;    
+    jvm_constant_pool pool;
+    jr_allocator allocator;
 };
 
 
@@ -136,6 +137,7 @@ struct jvm_class_file {
 u16 parse_u16(jvm_class_file* cf);
 u32 parse_u32(jvm_class_file* cf);
 
+void cf_parse_access_flags(jvm_class_file* cf);
 void cf_init(jvm_class_file* cf, jr_string_view bytecode);
 void cf_parse(jvm_class_file* cf);
 void cf_destroy(jvm_class_file* cf);

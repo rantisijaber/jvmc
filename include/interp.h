@@ -29,6 +29,11 @@ typedef struct {
     jr_allocator thread_arena;
 } jvm_thread;
 
+typedef struct {
+    jvm_thread* threads;
+    usz thread_count;
+} jvm_interp;
+
 void interp_loop(jvm_class_file* cf);
 jvm_thread make_thread(void);
 void thread_destroy(jvm_thread* thread);

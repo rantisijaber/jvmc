@@ -349,3 +349,20 @@ void cf_parse_attributes(jvm_class_file* cf) {
         cf->pos += length;
     }
 }
+
+void cf_parse_access_flags(jvm_class_file* cf){
+    u16 flags = parse_u16(cf);
+    if (flags & CLASS_INTERFACE) {
+        ERROR_CHECK(!(flags & CLASS_ABSTRACT), 
+            "Invalid class access flags", exit(EXIT_FAILURE)); 
+        ERROR_CHECK((flags & (CLASS_ENUM | CLASS_FINAL | CLASS_SUPER)),
+            "Invalid class access flags", exit(EXIT_FAILURE));
+    } else {
+        ERROR_CHECK((flags & CLASS_ANNOTATION),
+            "Invalid class access flags", exit(EXIT_FAILURE));
+        ERROR_CHECK(((flags & CLASS_FINAL) && (flags & CLASS_ABSTRACT)),
+            "Invalid class access flags", exit(EXIT_FAILURE));
+    }
+    
+    cf->cf_access_flags = flags;
+}

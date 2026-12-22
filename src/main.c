@@ -1,8 +1,6 @@
-#include "jr_utils.h"
-#include "classfile.h"
 #include <stdio.h>
 #include <stdlib.h>
-
+#include "jvm.h"
 
 
 #if !defined(__STDC_VERSION__) || __STDC_VERSION__ < 202311L
@@ -10,6 +8,8 @@
 #endif
 
 int main(int argc, char** args) { 
+
+    
     ERROR_CHECK(argc != 2, "Invalid number of arguments", return 1);
 
     const char* filename = args[1];
