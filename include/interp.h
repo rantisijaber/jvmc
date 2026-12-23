@@ -6,6 +6,19 @@
 
 constexpr usz MAX_FRAME_COUNT = 10'000;
 
+typedef enum {
+    iconst_n,
+    bipush,
+    sipush,
+    ldc,
+    iload,
+    iload_n,
+    istore,
+    istore_n,
+    iadd,
+    invokestatic,
+} opcode;
+
 
 typedef union {
     i32 integer_value;
@@ -34,18 +47,28 @@ typedef struct {
     usz thread_count;
 } jvm_interp;
 
-void interp_loop(jvm_class_file* cf);
+
+
+void interp_loop(const jvm_class_file* cf);
+
+void push_svalue(jvm_stack_frame* frame, svalue value);
+svalue pop_svalue(jvm_stack_frame* frame);
+
+
 jvm_thread make_thread(void);
 void thread_destroy(jvm_thread* thread);
-jvm_stack_frame make_frame(jvm_member* method,
-                           jr_allocator* arena);
-void exec_frame(jvm_stack_frame* frame);
-
 void push_main(jvm_thread* thread, const jvm_class_file* cf);
-void handle_push(const jvm_stack_frame* frame);
-void handle_iload(const jvm_stack_frame* frame);
-void handle_istore(const jvm_stack_frame* frame);
-void handle_iadd(const jvm_stack_frame* frame);
+
+jvm_stack_frame make_frame(jvm_member* method, jr_allocator* arena);
+void exec_frame(jvm_stack_frame* frame, const jvm_class_file* cf);
+
+void handle_ldc(jvm_stack_frame* frame, const jvm_class_file* cf);
+void handle_bipush(jvm_stack_frame* frame);
+void handle_iconst(jvm_stack_frame* frame, u8 byte);
+void handle_push(jvm_stack_frame* frame);
+void handle_iload(jvm_stack_frame* frame);
+void handle_istore(jvm_stack_frame* frame);
+void handle_iadd(jvm_stack_frame* frame);
 void handle_invokestatic(const jvm_class_file* cf);
 i32 handle_ireturn(const jvm_stack_frame* frame);
 

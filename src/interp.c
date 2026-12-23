@@ -1,13 +1,55 @@
 #include "interp.h"
 #include "classfile.h"
 #include "conpool.h"
+#include "jr_utils.h"
 #include <stdlib.h>
 
 
-void interp_loop(jvm_class_file* cf) {
+static opcode resolve_opcode(u8 opcode) {
+    switch (opcode) {
+        case 0x02: case 0x03: 
+        case 0x04:case 0x05:
+        case 0x06: case 0x07:
+        case 0x08:
+            return iconst_n;
+        case 0x10:
+            return bipush;
+        case 0x11:
+            return sipush;
+        case 0x12:
+            return ldc;
+        case 0x15:
+            return iload;
+        case 0x1A: case 0x1B:
+        case 0x1C: case 0x1D:
+            return iload_n;
+        case 0x36: 
+            return istore;
+        case 0x3B: case 0x3C:
+        case 0x3D: case 0x3E:
+            return istore_n;
+        case 0x60:
+            return iadd;
+        default: ERROR_NCONDITION("Invalid opcode or not implemented yet", 
+            exit(EXIT_FAILURE));
+    }
+            
+}
+
+void push_svalue(jvm_stack_frame* frame, svalue value) {
+    frame->opstack[frame->stack_pointer++] = value;
+}
+
+svalue pop_svalue(jvm_stack_frame* frame) {
+    return frame->opstack[--frame->stack_pointer];
+}
+
+void interp_loop(const jvm_class_file* cf) {
     jvm_thread thread = make_thread();
     push_main(&thread, cf);
-    while (thread.frame_pointer != 0) {}
+    while (thread.frame_pointer != 0) {
+        exec_frame(&thread.frames[thread.frame_pointer - 1], cf);
+    }
 }
 
 jvm_thread make_thread(void) {
@@ -60,20 +102,52 @@ void push_main(jvm_thread* thread, const jvm_class_file* cf) {
 }
 
 
-void exec_frame(jvm_stack_frame* frame) {
+void exec_frame(jvm_stack_frame* frame, const jvm_class_file* cf) {
     usz code_length = frame->method->code.code_length;
-    for (usz i = 0; i < code_length; i++) {
-        
+    for (; frame->program_counter < code_length;) {
+        u8 byte = frame->method->code.code_bytes[frame->program_counter];
+        frame->program_counter++;
+        switch (resolve_opcode(byte)) {
+            case iconst_n: handle_iconst(frame, byte);
+            case bipush: handle_bipush(frame);
+            case ldc: handle_ldc(frame, cf); 
+        }
     }
 }
 
 
-
-void handle_push(const jvm_stack_frame* frame);
-void handle_iload(const jvm_stack_frame* frame);
-void handle_istore(const jvm_stack_frame* frame);
-void handle_iadd(const jvm_stack_frame* frame);
-void handle_invokestatic(const jvm_class_file* cf) {
-    
+void handle_iconst(jvm_stack_frame* frame, u8 byte) {
+    u32 result = byte & 0b1111;
+    i32 value = result - 3;
+    push_svalue(frame, (svalue) { .integer_value = value});
 }
+void handle_bipush(jvm_stack_frame* frame) {
+    i8 signed_byte = (i8) frame->method->code.code_bytes[frame->program_counter++];
+    i32 sign_extend = signed_byte;
+    push_svalue(frame, (svalue) { .integer_value = sign_extend } );
+
+}
+
+// will have to handle class and methodtype and methodhandle
+void handle_ldc(jvm_stack_frame* frame, const jvm_class_file* cf) {
+    u8 value_pool_index = frame->method->code.code_bytes[frame->program_counter++];
+    constant_pool_entry entry = cf->pool.entries[value_pool_index];
+    svalue value = {0};
+    switch (entry.tag) {
+        case TYPE_UTF8:
+            value.reference_value = &entry.val_utf8;
+        case TYPE_INTEGER:
+            i32 signed_val = (i32) entry.val_32;
+            value.integer_value = signed_val;
+        case TYPE_FLOAT:
+            f32 result = (f32) entry.val_32;
+            value.float_value = result;
+        default: ERROR_NCONDITION("Could not handle \"ldc\" opcode ", exit(EXIT_FAILURE));  
+    }
+}
+void handle_push(jvm_stack_frame* frame);
+void handle_iload(jvm_stack_frame* frame);
+void handle_istore(jvm_stack_frame* frame);
+void handle_iadd(jvm_stack_frame* frame);
+void handle_invokestatic(const jvm_class_file* cf);
 i32 handle_ireturn(const jvm_stack_frame* frame);
