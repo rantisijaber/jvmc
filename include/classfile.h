@@ -1,10 +1,10 @@
 #ifndef JVM_CLASSFILE_H
 #define JVM_CLASSFILE_H
 
-
 #include "jr_utils.h"
 #include "conpool.h"
 
+typedef struct JVM JVM;
 typedef struct jvm_header jvm_header;
 typedef struct jvm_member jvm_member;
 typedef struct jvm_class_file jvm_class_file;
@@ -139,7 +139,7 @@ u32 parse_u32(jvm_class_file* cf);
 
 void cf_parse_access_flags(jvm_class_file* cf);
 void cf_init(jvm_class_file* cf, jr_string_view bytecode);
-void cf_parse(jvm_class_file* cf);
+void parse_bytecode(JVM* jvm);
 void cf_destroy(jvm_class_file* cf);
 
 

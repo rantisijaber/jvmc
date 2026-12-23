@@ -1,6 +1,7 @@
 #include "classfile.h"
 #include "conpool.h"
 #include "jr_utils.h"
+#include "jvm.h"
 #include <stdlib.h>
 #include <stdio.h>
 
@@ -14,12 +15,13 @@ void cf_parse_conpool(jvm_class_file* cf);
 void cf_parse_attributes(jvm_class_file* cf);
 
 
-void cf_parse(jvm_class_file* cf) {
+void parse_bytecode(JVM* jvm) {
+    jvm_class_file* cf = &jvm->cf;
     cf_parse_header(cf);
 // add error check
-    auto temp = OS_ALLOC(sizeof(constant_pool_entry) 
+    void* temp = cf->allocator.allocate(cf->allocator.internal_allocator, sizeof(constant_pool_entry) 
                                     * cf->header.constant_pool_count + 1);
-    ERROR_CHECK(temp == OS_ALLOC_FAILED,"Could not alloc memory", exit(EXIT_FAILURE));
+    ERROR_CHECK(temp == nullptr,"Could not alloc memory", exit(EXIT_FAILURE));
     cf->pool = (jvm_constant_pool) {
         .entries = (constant_pool_entry*) temp,
         .pos = 1
@@ -63,20 +65,6 @@ void cf_parse_header(jvm_class_file* cf) {
     cf->header.constant_pool_count = parse_u16(cf);
 }
 
-void cf_parse_class_acc(jvm_class_file* cf) {
-    u16 acc_flags = parse_u16(cf);
-    if ((acc_flags >> 9) & 1) {
-        ERROR_CHECK((!((acc_flags >> 10) & 1) 
-            || ((acc_flags >> 4) & 1)
-            || ((acc_flags >> 5) & 1)
-            || ((acc_flags >> 14) & 1)), "Invalid access flags", exit(EXIT_FAILURE));
- 
-    } else ERROR_CHECK(((acc_flags >> 10) & 1) && 
-                    ((acc_flags >> 4) & 1),"Invalid access flags", exit(EXIT_FAILURE));        
-    
-    cf->cf_access_flags = acc_flags;
-}
-
 void cf_parse_this_super(jvm_class_file* cf) {
     u16 this_class = parse_u16(cf);
     ERROR_CHECK(cf->pool.entries[this_class].tag != TYPE_CLASS, 
@@ -96,7 +84,7 @@ void cf_parse_this_super(jvm_class_file* cf) {
 
 void cf_parse_interfaces(jvm_class_file* cf) {
     u16 interface_count = parse_u16(cf);
-    u16* interface_indices = (u16 *)OS_ALLOC(sizeof(u16) * interface_count);
+    u16* interface_indices = (u16 *)cf->allocator.allocate(cf->allocator.internal_allocator, (sizeof(u16) * interface_count));
     for (usz i = 0; i < interface_count; i++) {
         interface_indices[i] = parse_u16(cf);
         ERROR_CHECK(cf->pool.entries[interface_indices[i]].tag != TYPE_CLASS,
@@ -109,25 +97,44 @@ void cf_parse_interfaces(jvm_class_file* cf) {
 }
 
 bool check_field_flags(u16 flags, jvm_class_file* cf) {
-    if ((flags & 1) || ((flags >> 1) & 1)
-        || (flags >> 2) & 1) {
-            if (!((flags & 1) ^ ((flags >> 1) & 1)
-                ^ ((flags >> 2) & 1)) 
-            || ((flags & 1) && ((flags >> 1) & 1)
-            && ((flags >> 2) & 1))) return false;
-        }
-    if ((cf->cf_access_flags >> 9) & 1) {
-        if (!((flags & 1) && ((flags >> 3) & 1)
-            && ((flags >> 4) & 1))) return false;
-        if (((flags >> 1) & 1) || ((flags >> 2) & 1)
-            || ((flags >> 6) & 1) || ((flags >> 7) & 1)
-            || ((flags >> 14) & 1)) return false;
+    if ((flags & FIELD_PUBLIC) || (flags & FIELD_PRIVATE)
+        || (flags & FIELD_PROTECTED)) {
+            if (!((flags & FIELD_PUBLIC) ^ (flags & FIELD_PROTECTED) ^ (flags & FIELD_PRIVATE)) 
+                    || ALL_FLAGS(flags, FIELD_PUBLIC | FIELD_PRIVATE | FIELD_PROTECTED)) {
+                return false;
+            }
     }
-
-    return true;    
+    
+    if (cf->cf_access_flags & CLASS_INTERFACE) {
+        if (!(ALL_FLAGS(flags, FIELD_PUBLIC 
+            | FIELD_STATIC | FIELD_FINAL))) {
+            return false;
+        }
+    }
+    
+    return true;
 }
 
-
+// bool check_field_flags(u16 flags, jvm_class_file* cf) {
+//     if ((flags & 1) || ((flags >> 1) & 1)
+//         || (flags >> 2) & 1) {
+//             if (!((flags & 1) ^ ((flags >> 1) & 1)
+//                 ^ ((flags >> 2) & 1)) 
+//             || ((flags & 1) && ((flags >> 1) & 1)
+//             && ((flags >> 2) & 1))) return false;
+//         }
+//     if ((cf->cf_access_flags >> 9) & 1) {
+//         if (!((flags & 1) && ((flags >> 3) & 1)
+//             && ((flags >> 4) & 1))) return false;
+//         if (((flags >> 1) & 1) || ((flags >> 2) & 1)
+//             || ((flags >> 6) & 1) || ((flags >> 7) & 1)
+//             || ((flags >> 14) & 1)) return false;
+//     }
+//
+//     return true;    
+// }
+//
+//
 jvm_member make_field(jvm_class_file *cf){
     jvm_member member = {0};
     member.m_access_flags = parse_u16(cf);
@@ -142,8 +149,9 @@ jvm_member make_field(jvm_class_file *cf){
                 != TYPE_UTF8, "Invalid field descriptor count",
                 exit(EXIT_FAILURE));
     member.attribute_count = parse_u16(cf);
-    auto temp = OS_ALLOC(sizeof(jvm_attribute) * member.attribute_count);
-    ERROR_CHECK(temp == OS_ALLOC_FAILED, "Could not allocate mem", exit(EXIT_FAILURE));
+    void* temp = cf->allocator.allocate(cf->allocator.internal_allocator,
+            sizeof(jvm_attribute) * member.attribute_count);
+    ERROR_CHECK(temp == nullptr, "Could not allocate mem", exit(EXIT_FAILURE));
 
     member.attributes = (jvm_attribute *) temp;
     for (usz i = 0; i < member.attribute_count; i++) {
@@ -160,8 +168,8 @@ jvm_member make_field(jvm_class_file *cf){
 
 void cf_parse_fields(jvm_class_file* cf) {
     cf->field_count = parse_u16(cf);
-    auto temp = OS_ALLOC(sizeof(jvm_member) * cf->field_count);
-    ERROR_CHECK(temp == OS_ALLOC_FAILED, "Could not alloc memory", exit(EXIT_FAILURE));
+    void* temp = cf->allocator.allocate(cf->allocator.internal_allocator, sizeof(jvm_member) * cf->field_count);
+    ERROR_CHECK(temp == nullptr, "Could not alloc memory", exit(EXIT_FAILURE));
     cf->fields = temp; 
     for (usz i = 0; i < cf->field_count; i++) {
         cf->fields[i] = make_field(cf); 
@@ -285,8 +293,8 @@ jvm_member make_method(jvm_class_file *cf){
                 != TYPE_UTF8, "Invalid method descriptor info",
                 exit(EXIT_FAILURE));
     member.attribute_count = parse_u16(cf);
-    auto temp = OS_ALLOC(sizeof(jvm_attribute) * member.attribute_count);
-    ERROR_CHECK(temp == OS_ALLOC_FAILED, "Could not allocate mem", exit(EXIT_FAILURE));
+    void* temp = cf->allocator.allocate(cf->allocator.internal_allocator, sizeof(jvm_attribute) * member.attribute_count);
+    ERROR_CHECK(temp == nullptr, "Could not allocate mem", exit(EXIT_FAILURE));
 
     member.attributes = (jvm_attribute *) temp;
     for (usz i = 0; i < member.attribute_count; i++) {
@@ -302,8 +310,8 @@ jvm_member make_method(jvm_class_file *cf){
             member.code.max_locals = parse_u16(cf);
             member.code.code_length = parse_u32(cf);
             
-            auto temp = OS_ALLOC(member.code.code_length);
-            ERROR_CHECK(temp == OS_ALLOC_FAILED, "Could not alloc mem", exit(EXIT_FAILURE));
+            void* temp = cf->allocator.allocate(cf->allocator.internal_allocator, member.code.code_length);
+            ERROR_CHECK(temp == nullptr, "Could not alloc mem", exit(EXIT_FAILURE));
             member.code.code_bytes = temp;
 
             for (usz i = 0; i < member.code.code_length; i++) {
@@ -322,8 +330,8 @@ jvm_member make_method(jvm_class_file *cf){
 void cf_parse_methods(jvm_class_file *cf) {
     cf->method_count = parse_u16(cf);
 
-    auto temp = OS_ALLOC(sizeof(jvm_member) * cf->method_count);
-    ERROR_CHECK(temp == OS_ALLOC_FAILED, "Could not alloc memory", exit(EXIT_FAILURE));
+    void* temp = cf->allocator.allocate(cf->allocator.internal_allocator, sizeof(jvm_member) * cf->method_count);
+    ERROR_CHECK(temp == nullptr, "Could not alloc memory", exit(EXIT_FAILURE));
     cf->methods = temp;
 
     for (usz i = 0; i < cf->method_count; i++) {
@@ -336,9 +344,9 @@ void cf_parse_methods(jvm_class_file *cf) {
 void cf_parse_attributes(jvm_class_file* cf) {
     cf->attribute_count = parse_u16(cf);
 
-    auto temp = OS_ALLOC(sizeof(jvm_attribute) * cf->attribute_count);
+    void* temp = cf->allocator.allocate(cf->allocator.internal_allocator, sizeof(jvm_attribute) * cf->attribute_count);
 
-    ERROR_CHECK(temp == OS_ALLOC_FAILED, "Could not allocate memory", exit(EXIT_FAILURE));
+    ERROR_CHECK(temp == nullptr, "Could not allocate memory", exit(EXIT_FAILURE));
 
     cf->attributes = temp;
     for (usz i = 0; i < cf->attribute_count; i++) {
