@@ -4,6 +4,25 @@
 #include "jr_utils.h"
 #include <stdlib.h>
 
+static jvm_stack_frame* peek_current_frame(jvm_thread* thread) {
+    if (thread->frame_count > 0) {
+        return &thread->frames[thread->frame_count - 1];
+    }
+
+    WARN("Cannot peek, callstack empty", return nullptr);
+}
+
+static jvm_stack_frame* pop_current_frame(jvm_thread* thread) {
+    if (thread->frame_count > 0) {
+        return &thread->frames[--thread->frame_count];
+    }
+
+    WARN("Cannot pop, callstack empty", return nullptr);
+}
+
+static u8 get_next_byte(jvm_stack_frame* frame) {
+    return frame->method->code.code_bytes[frame->program_counter++];
+}
 
 static opcode resolve_opcode(u8 opcode) {
     switch (opcode) {
@@ -47,14 +66,14 @@ svalue pop_svalue(jvm_stack_frame* frame) {
 void interp_loop(const jvm_class_file* cf) {
     jvm_thread thread = make_thread();
     push_main(&thread, cf);
-    while (thread.frame_pointer != 0) {
-        exec_frame(&thread.frames[thread.frame_pointer - 1], cf);
+    while (thread.frame_count != 0) {
+        exec_frame(&thread, cf);
     }
 }
 
 jvm_thread make_thread(void) {
     jvm_thread result = { .thread_arena = make_allocator(arena, MiB(1))};
-    result.frame_pointer = 0;
+    result.frame_count = 0;
     result.frames = result.thread_arena.allocate(result.thread_arena.internal_allocator,
                                                 sizeof(jvm_stack_frame) * MAX_FRAME_COUNT);
     return result;
@@ -62,7 +81,7 @@ jvm_thread make_thread(void) {
 
 void thread_destroy(jvm_thread* thread) {
     thread->thread_arena.destroy(thread->thread_arena.internal_allocator);
-    thread->frame_pointer = 0;
+    thread->frame_count = 0;
     thread->frames = nullptr;
 }
 
@@ -93,7 +112,7 @@ void push_main(jvm_thread* thread, const jvm_class_file* cf) {
             && cf->pool.entries[curr_method.descriptor_info].tag == TYPE_UTF8
             && sv_equals(SV_LITERAL("([Ljava/lang/String;)V"), cf->pool.entries[curr_method.descriptor_info].val_utf8)) {
             
-            thread->frames[thread->frame_pointer++] = make_frame(&curr_method, &thread->thread_arena); 
+            thread->frames[thread->frame_count++] = make_frame(&curr_method, &thread->thread_arena); 
             return;
         }
     }
@@ -102,15 +121,23 @@ void push_main(jvm_thread* thread, const jvm_class_file* cf) {
 }
 
 
-void exec_frame(jvm_stack_frame* frame, const jvm_class_file* cf) {
+void exec_frame(jvm_thread* thread, const jvm_class_file* cf) {
+    jvm_stack_frame* frame = &thread->frames[thread->frame_count - 1];
     usz code_length = frame->method->code.code_length;
     for (; frame->program_counter < code_length;) {
-        u8 byte = frame->method->code.code_bytes[frame->program_counter];
-        frame->program_counter++;
+        u8 byte = get_next_byte(frame);
         switch (resolve_opcode(byte)) {
             case iconst_n: handle_iconst(frame, byte);
             case bipush: handle_bipush(frame);
             case ldc: handle_ldc(frame, cf); 
+            case sipush: handle_sipush(frame);
+            case iload: handle_iload(frame);
+            case iload_n: handle_iloadn(frame, byte);
+            case istore: handle_istore(frame);
+            case istore_n: handle_istoren(frame, byte);
+            case iadd: handle_iadd(frame);
+            case ireturn: handle_ireturn(thread);
+            case UNKOWN_OPCODE: ERROR_NCONDITION("Unknown opcode", exit(EXIT_FAILURE));  
         }
     }
 }
@@ -122,7 +149,7 @@ void handle_iconst(jvm_stack_frame* frame, u8 byte) {
     push_svalue(frame, (svalue) { .integer_value = value});
 }
 void handle_bipush(jvm_stack_frame* frame) {
-    i8 signed_byte = (i8) frame->method->code.code_bytes[frame->program_counter++];
+    i8 signed_byte = (i8) get_next_byte(frame);
     i32 sign_extend = signed_byte;
     push_svalue(frame, (svalue) { .integer_value = sign_extend } );
 
@@ -142,12 +169,59 @@ void handle_ldc(jvm_stack_frame* frame, const jvm_class_file* cf) {
         case TYPE_FLOAT:
             f32 result = (f32) entry.val_32;
             value.float_value = result;
-        default: ERROR_NCONDITION("Could not handle \"ldc\" opcode ", exit(EXIT_FAILURE));  
+        default: ERROR_NCONDITION("Could not handle \"ldc\" opcode ", exit(EXIT_FAILURE)); 
     }
+
+    push_svalue(frame, value); 
 }
-void handle_push(jvm_stack_frame* frame);
-void handle_iload(jvm_stack_frame* frame);
-void handle_istore(jvm_stack_frame* frame);
-void handle_iadd(jvm_stack_frame* frame);
+
+void handle_sipush(jvm_stack_frame* frame) {
+    svalue value = {0};
+    u8 fbyte = get_next_byte(frame);
+    u8 sbyte = get_next_byte(frame);
+
+    u16 unsigned_result = ((fbyte & 0xFFFF) << 8) |
+                            (sbyte & 0xFFF);
+    i16 signed_result = (i16) unsigned_result;
+    
+    value.integer_value = (i32) signed_result;
+    push_svalue(frame, value);
+}
+void handle_iload(jvm_stack_frame* frame) {
+    u8 index = get_next_byte(frame);
+    push_svalue(frame, (svalue) { .integer_value = frame->locals[index].integer_value });
+}
+
+void handle_iloadn(jvm_stack_frame* frame, u8 byte) {
+    u8 bottom_nibble = byte & 0xF;
+    push_svalue(frame, (svalue) {
+        .integer_value = frame->locals[bottom_nibble - 10].integer_value
+    });
+}
+void handle_istore(jvm_stack_frame* frame) {
+    svalue popped = pop_svalue(frame);
+    u8 index = get_next_byte(frame);
+    frame->locals[index] = popped;
+}
+
+void handle_istoren(jvm_stack_frame* frame, u8 byte) {
+    svalue popped = pop_svalue(frame);
+    u8 bottom_nibble = byte & 0xF;
+    frame->locals[bottom_nibble - 11] = popped;
+}
+
+void handle_iadd(jvm_stack_frame* frame) {
+    svalue sec = pop_svalue(frame);
+    svalue first = pop_svalue(frame);
+
+    push_svalue(frame, (svalue) {
+        .integer_value = first.integer_value + sec.integer_value
+    });
+}
 void handle_invokestatic(const jvm_class_file* cf);
-i32 handle_ireturn(const jvm_stack_frame* frame);
+void handle_ireturn(jvm_thread* thread) {
+    jvm_stack_frame* curr_frame = pop_current_frame(thread);
+    svalue return_value = pop_svalue(curr_frame);
+    push_svalue(peek_current_frame(thread), return_value);
+
+}
