@@ -9,6 +9,8 @@ typedef struct jvm_header jvm_header;
 typedef struct jvm_member jvm_member;
 typedef struct jvm_class_file jvm_class_file;
 typedef struct jvm_attribute jvm_attribute;
+typedef union jvm_field jvm_field;
+typedef union jvm_method jvm_method;
 
 #define ALL_FLAGS(flags, masks) (((flags) & (masks))== (masks))
 
@@ -106,7 +108,6 @@ struct jvm_member {
 
     code_attribute code;
 };
-
 
 
 jvm_member make_member(jvm_class_file* cf);

@@ -73,7 +73,7 @@ void handle_iloadn(jvm_stack_frame* frame, u8 byte);
 void handle_istore(jvm_stack_frame* frame);
 void handle_istoren(jvm_stack_frame* frame, u8 byte);
 void handle_iadd(jvm_stack_frame* frame);
-void handle_invokestatic(const jvm_class_file* cf);
+void handle_invokestatic(jvm_stack_frame* frame, const jvm_class_file* cf);
 void handle_ireturn(jvm_thread* thread);
 
 

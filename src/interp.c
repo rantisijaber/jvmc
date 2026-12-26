@@ -4,6 +4,41 @@
 #include "jr_utils.h"
 #include <stdlib.h>
 
+#define MAX_PARAM_COUNT 255
+
+typedef enum {
+    SLOT_BYTE,
+    SLOT_CHAR,
+    SLOT_SHORT,
+    SLOT_INTEGER,
+    SLOT_BOOLEAN,
+    SLOT_LONG,
+    SLOT_DOUBLE,
+    SLOT_FLOAT,
+    SLOT_OBJECT,
+    SLOT_ARRAY,
+    
+    SLOT_VOID,
+} slot_kind;
+
+typedef struct {
+    slot_kind kind; 
+    jr_string_view load;
+} method_slot;
+
+typedef struct {
+    usz pos;
+    method_slot return_s;
+    method_slot parameters[MAX_PARAM_COUNT];
+} method_signature_return;
+
+
+//
+//
+// static void parse_descriptor(jvm_constant_pool* pool, descriptor_info info) {
+//
+// }
+
 static jvm_stack_frame* peek_current_frame(jvm_thread* thread) {
     if (thread->frame_count > 0) {
         return &thread->frames[thread->frame_count - 1];
@@ -69,6 +104,8 @@ void interp_loop(const jvm_class_file* cf) {
     while (thread.frame_count != 0) {
         exec_frame(&thread, cf);
     }
+    
+    thread_destroy(&thread);
 }
 
 jvm_thread make_thread(void) {
@@ -122,7 +159,7 @@ void push_main(jvm_thread* thread, const jvm_class_file* cf) {
 
 
 void exec_frame(jvm_thread* thread, const jvm_class_file* cf) {
-    jvm_stack_frame* frame = &thread->frames[thread->frame_count - 1];
+    jvm_stack_frame* frame = peek_current_frame(thread); 
     usz code_length = frame->method->code.code_length;
     for (; frame->program_counter < code_length;) {
         u8 byte = get_next_byte(frame);
@@ -144,7 +181,7 @@ void exec_frame(jvm_thread* thread, const jvm_class_file* cf) {
 
 
 void handle_iconst(jvm_stack_frame* frame, u8 byte) {
-    u32 result = byte & 0b1111;
+    u32 result = byte;
     i32 value = result - 3;
     push_svalue(frame, (svalue) { .integer_value = value});
 }
@@ -218,7 +255,39 @@ void handle_iadd(jvm_stack_frame* frame) {
         .integer_value = first.integer_value + sec.integer_value
     });
 }
-void handle_invokestatic(const jvm_class_file* cf);
+void handle_invokestatic(jvm_stack_frame* frame, const jvm_class_file* cf) {
+    u8 fbyte = get_next_byte(frame);
+    u8 sbyte = get_next_byte(frame);
+
+    u16 index = ((fbyte & 0xFFFF) << 8) |
+                            (sbyte & 0xFFF);
+    constant_pool_entry ref = cf->pool.entries[index].tag == TYPE_METHODREF ?
+                cf->pool.entries[index]: (constant_pool_entry) { .tag = TYPE_NONEXIST };
+    ERROR_CHECK(ref.tag == TYPE_NONEXIST,
+                "Invalid index, could not find method reference for invokestatic", exit(EXIT_FAILURE));
+    u16 name_index = ref.val_32 >> 16;
+    jr_string_view utf_val = cf->pool.entries[name_index].tag == TYPE_UTF8 ? 
+                cf->pool.entries[name_index].val_utf8 : (jr_string_view) {.size = 0};
+    ERROR_CHECK(utf_val.size == 0, "Could not resolve class name when calling invokestatic", exit(EXIT_FAILURE));
+
+    u16 desc_index = ref.val_32 & 0xFFFF;
+    ERROR_CHECK(cf->pool.entries[desc_index].tag != TYPE_UTF8,
+                "Invalid index, could not locate method desc.", exit(EXIT_FAILURE));
+    
+    jr_string_view view = cf->pool.entries[desc_index].val_utf8;
+    method_signature_return sig = {0};
+    for (usz i = 0; i < view.size; i++) {
+        switch (view.data[i]) {
+            case 'I': { if (sig.pos <= 255) sig.parameters[sig.pos++].kind = SLOT_INTEGER; }  
+            case 'D': { 
+                if (sig.pos <= 254) sig.parameters[sig.pos].kind = SLOT_DOUBLE;
+                sig.pos += 2;
+            }
+            case 'B':  { if (sig.pos <= 255) sig.parameters[sig.pos++].kind = SLOT_BYTE; }
+        }
+    }
+}
+
 void handle_ireturn(jvm_thread* thread) {
     jvm_stack_frame* curr_frame = pop_current_frame(thread);
     svalue return_value = pop_svalue(curr_frame);
