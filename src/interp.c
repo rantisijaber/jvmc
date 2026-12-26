@@ -22,8 +22,16 @@ typedef enum {
 } slot_kind;
 
 typedef struct {
+    usz depth;
+    slot_kind array_of_kind;
+} array_j;
+
+typedef struct {
     slot_kind kind; 
-    jr_string_view load;
+    union {
+        array_j arr;
+        jr_string_view load;
+    } special_type_info;
 } method_slot;
 
 typedef struct {
@@ -149,7 +157,8 @@ void push_main(jvm_thread* thread, const jvm_class_file* cf) {
             && cf->pool.entries[curr_method.descriptor_info].tag == TYPE_UTF8
             && sv_equals(SV_LITERAL("([Ljava/lang/String;)V"), cf->pool.entries[curr_method.descriptor_info].val_utf8)) {
             
-            thread->frames[thread->frame_count++] = make_frame(&curr_method, &thread->thread_arena); 
+            thread->frames[thread->frame_count] = make_frame(&curr_method, &thread->thread_arena); 
+            thread->frames[thread->frame_count++].locals[0] = (svalue) { .reference_value = nullptr };
             return;
         }
     }
@@ -174,6 +183,7 @@ void exec_frame(jvm_thread* thread, const jvm_class_file* cf) {
             case istore_n: handle_istoren(frame, byte);
             case iadd: handle_iadd(frame);
             case ireturn: handle_ireturn(thread);
+            case invokestatic: handle_invokestatic(thread, cf);
             case UNKOWN_OPCODE: ERROR_NCONDITION("Unknown opcode", exit(EXIT_FAILURE));  
         }
     }
@@ -255,7 +265,8 @@ void handle_iadd(jvm_stack_frame* frame) {
         .integer_value = first.integer_value + sec.integer_value
     });
 }
-void handle_invokestatic(jvm_stack_frame* frame, const jvm_class_file* cf) {
+void handle_invokestatic(jvm_thread* thread, const jvm_class_file* cf) {
+    jvm_stack_frame* frame = peek_current_frame(thread);
     u8 fbyte = get_next_byte(frame);
     u8 sbyte = get_next_byte(frame);
 
@@ -266,25 +277,58 @@ void handle_invokestatic(jvm_stack_frame* frame, const jvm_class_file* cf) {
     ERROR_CHECK(ref.tag == TYPE_NONEXIST,
                 "Invalid index, could not find method reference for invokestatic", exit(EXIT_FAILURE));
     u16 name_index = ref.val_32 >> 16;
-    jr_string_view utf_val = cf->pool.entries[name_index].tag == TYPE_UTF8 ? 
+    jr_string_view name= cf->pool.entries[name_index].tag == TYPE_UTF8 ? 
                 cf->pool.entries[name_index].val_utf8 : (jr_string_view) {.size = 0};
-    ERROR_CHECK(utf_val.size == 0, "Could not resolve class name when calling invokestatic", exit(EXIT_FAILURE));
+    ERROR_CHECK(name.size == 0, "Could not resolve class name when calling invokestatic", exit(EXIT_FAILURE));
 
     u16 desc_index = ref.val_32 & 0xFFFF;
     ERROR_CHECK(cf->pool.entries[desc_index].tag != TYPE_UTF8,
                 "Invalid index, could not locate method desc.", exit(EXIT_FAILURE));
     
-    jr_string_view view = cf->pool.entries[desc_index].val_utf8;
+    jr_string_view desc = cf->pool.entries[desc_index].val_utf8;
+    jvm_member method_called;
+    for (usz i = 0; i < cf->method_count; i++) {
+        if (sv_equals(desc,
+            cf->pool.entries[cf->methods[i].descriptor_info].val_utf8) 
+            && sv_equals(name, cf->pool.entries[cf->methods[i].name_index].val_utf8)) {
+            method_called = cf->methods[i];
+        }
+    }
     method_signature_return sig = {0};
-    for (usz i = 0; i < view.size; i++) {
-        switch (view.data[i]) {
+    for (usz i = 1; desc.data[i] != ')' && i < desc.size; i++) {
+        switch (desc.data[i]) {
             case 'I': { if (sig.pos <= 255) sig.parameters[sig.pos++].kind = SLOT_INTEGER; }  
             case 'D': { 
                 if (sig.pos <= 254) sig.parameters[sig.pos].kind = SLOT_DOUBLE;
                 sig.pos += 2;
             }
-            case 'B':  { if (sig.pos <= 255) sig.parameters[sig.pos++].kind = SLOT_BYTE; }
+            case 'B': { if (sig.pos <= 255) sig.parameters[sig.pos++].kind = SLOT_BYTE; }
+            case 'C': { if (sig.pos <= 255) sig.parameters[sig.pos++].kind = SLOT_CHAR; }
+            case 'S': { if (sig.pos <= 255) sig.parameters[sig.pos++].kind = SLOT_SHORT; }
+            case 'Z': { if (sig.pos <= 255) sig.parameters[sig.pos++].kind = SLOT_BOOLEAN; }
+            case 'F': { if (sig.pos <= 255) sig.parameters[sig.pos++].kind = SLOT_FLOAT; }
+            case 'J': {
+                if (sig.pos <= 254) sig.parameters[sig.pos].kind = SLOT_DOUBLE;
+                sig.pos += 2;
+            }
+            case 'L': {
+                if (sig.pos <= 255) {
+                    sig.parameters[sig.pos].kind = SLOT_OBJECT;
+                    sig.parameters[sig.pos].special_type_info.load.data = desc.data + ++i;
+                    while (i < desc.size 
+                        && desc.data[i] != ')' && desc.data[i++] != ';') {
+                        sig.parameters[sig.pos].special_type_info.load.size++; 
+                    }
+                    sig.pos++;
+                }
+            }
+                                                
         }
+    }
+    thread->frames[thread->frame_count++] = make_frame(&method_called, &thread->thread_arena);
+    for (usz i = 0; i < sig.pos; i++) {
+        svalue sv = pop_svalue(frame);
+        peek_current_frame(thread)->locals[i] = sv;
     }
 }
 

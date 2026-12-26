@@ -9,7 +9,6 @@
 
 int main(int argc, char** args) { 
 
-    
     ERROR_CHECK(argc != 2, "Invalid number of arguments", return 1);
 
     const char* filename = args[1];
@@ -22,8 +21,8 @@ int main(int argc, char** args) {
     u64 size = ftell(file);
     rewind(file);
 
-    void* temp = OS_ALLOC(size);
-    ERROR_CHECK(temp == OS_ALLOC_FAILED, "Could not allocate mem", return 1);
+    void* temp = malloc(size);
+    ERROR_CHECK(temp == nullptr, "Could not allocate mem", return 1);
     u8* buffer = (u8 *) temp;
     
     
@@ -36,9 +35,16 @@ int main(int argc, char** args) {
         .data = (const u8 *)buffer,
         .size = size
     };
-
-    jvm_class_file cf = { .bytecode = sv };
     
+    
+    JVM jvm = {
+        .cf = {
+            .allocator = make_allocator(arena, GiB(1)), //testing only
+            .bytecode = sv
+        }
+    };
+    
+    parse_bytecode(&jvm);
 
     return 0; 
 
