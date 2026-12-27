@@ -2,6 +2,7 @@
 #include "classfile.h"
 #include "conpool.h"
 #include "jr_utils.h"
+#include <stdio.h>
 #include <stdlib.h>
 
 #define MAX_PARAM_COUNT 255
@@ -92,6 +93,12 @@ static opcode resolve_opcode(u8 opcode) {
             return istore_n;
         case 0x60:
             return iadd;
+        case 0xB8:
+            return invokestatic;
+        case 0xAC:
+            return ireturn;
+        case 0xB1:
+            return return_o; 
         default: ERROR_NCONDITION("Invalid opcode or not implemented yet", 
             exit(EXIT_FAILURE));
     }
@@ -112,7 +119,7 @@ void interp_loop(const jvm_class_file* cf) {
     while (thread.frame_count != 0) {
         exec_frame(&thread, cf);
     }
-    
+
     thread_destroy(&thread);
 }
 
@@ -148,7 +155,6 @@ jvm_stack_frame make_frame(jvm_member* method,
 }
 
 void push_main(jvm_thread* thread, const jvm_class_file* cf) {
-    printf("main finding");
     for (usz i = 0; i < cf->method_count; i++) {
         jvm_member curr_method = cf->methods[i];
         constant_pool_entry entry = cf->pool.entries[curr_method.name_index]; 
@@ -184,8 +190,9 @@ void exec_frame(jvm_thread* thread, const jvm_class_file* cf) {
             case istore: handle_istore(frame); break;
             case istore_n: handle_istoren(frame, byte); break;
             case iadd: handle_iadd(frame); break;
-            case ireturn: handle_ireturn(thread); break;
-            case invokestatic: handle_invokestatic(thread, cf); break;
+            case ireturn: handle_ireturn(thread); return;
+            case return_o: handle_return_o(thread); return;
+            case invokestatic: handle_invokestatic(thread, cf); return;
             case UNKOWN_OPCODE: ERROR_NCONDITION("Unknown opcode", exit(EXIT_FAILURE));  
         }
     }
@@ -269,6 +276,8 @@ void handle_iadd(jvm_stack_frame* frame) {
     push_svalue(frame, (svalue) {
         .integer_value = first.integer_value + sec.integer_value
     });
+
+    printf("added value: %d\n", frame->opstack->integer_value);
 }
 void handle_invokestatic(jvm_thread* thread, const jvm_class_file* cf) {
     jvm_stack_frame* frame = peek_current_frame(thread);
@@ -281,12 +290,15 @@ void handle_invokestatic(jvm_thread* thread, const jvm_class_file* cf) {
                 cf->pool.entries[index]: (constant_pool_entry) { .tag = TYPE_NONEXIST };
     ERROR_CHECK(ref.tag == TYPE_NONEXIST,
                 "Invalid index, could not find method reference for invokestatic", exit(EXIT_FAILURE));
-    u16 name_index = ref.val_32 >> 16;
+    u16 name_and_type_index = ref.val_32 & 0xFFFF;
+    constant_pool_entry name_and_type = cf->pool.entries[name_and_type_index];
+    
+    u16 name_index = name_and_type.val_32 >> 16; 
     jr_string_view name= cf->pool.entries[name_index].tag == TYPE_UTF8 ? 
                 cf->pool.entries[name_index].val_utf8 : (jr_string_view) {.size = 0};
     ERROR_CHECK(name.size == 0, "Could not resolve class name when calling invokestatic", exit(EXIT_FAILURE));
 
-    u16 desc_index = ref.val_32 & 0xFFFF;
+    u16 desc_index = name_and_type.val_32 & 0xFFFF;
     ERROR_CHECK(cf->pool.entries[desc_index].tag != TYPE_UTF8,
                 "Invalid index, could not locate method desc.", exit(EXIT_FAILURE));
     
@@ -330,14 +342,15 @@ void handle_invokestatic(jvm_thread* thread, const jvm_class_file* cf) {
                 }
                 break;
             }
-                                                
         }
     }
+    
     thread->frames[thread->frame_count++] = make_frame(method_called, &thread->thread_arena);
     for (usz i = 0; i < sig.pos; i++) {
         svalue sv = pop_svalue(frame);
-        peek_current_frame(thread)->locals[i] = sv;
+        peek_current_frame(thread)->locals[sig.pos - 1 - i] = sv;
     }
+
 }
 
 void handle_ireturn(jvm_thread* thread) {
@@ -345,4 +358,8 @@ void handle_ireturn(jvm_thread* thread) {
     svalue return_value = pop_svalue(curr_frame);
     push_svalue(peek_current_frame(thread), return_value);
 
+}
+
+void handle_return_o(jvm_thread* thread) {
+    pop_current_frame(thread);
 }

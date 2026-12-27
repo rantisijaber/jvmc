@@ -18,6 +18,7 @@ typedef enum {
     iadd,
     invokestatic,
     ireturn,
+    return_o,
     UNKOWN_OPCODE,
 } opcode;
 
@@ -64,6 +65,7 @@ void push_main(jvm_thread* thread, const jvm_class_file* cf);
 jvm_stack_frame make_frame(jvm_member* method, jr_allocator* arena);
 void exec_frame(jvm_thread* thread, const jvm_class_file* cf);
 
+void handle_return_o(jvm_thread* thread);
 void handle_ldc(jvm_stack_frame* frame, const jvm_class_file* cf);
 void handle_bipush(jvm_stack_frame* frame);
 void handle_iconst(jvm_stack_frame* frame, u8 byte);
