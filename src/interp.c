@@ -148,6 +148,7 @@ jvm_stack_frame make_frame(jvm_member* method,
 }
 
 void push_main(jvm_thread* thread, const jvm_class_file* cf) {
+    printf("main finding");
     for (usz i = 0; i < cf->method_count; i++) {
         jvm_member curr_method = cf->methods[i];
         constant_pool_entry entry = cf->pool.entries[curr_method.name_index]; 
@@ -157,11 +158,12 @@ void push_main(jvm_thread* thread, const jvm_class_file* cf) {
             && cf->pool.entries[curr_method.descriptor_info].tag == TYPE_UTF8
             && sv_equals(SV_LITERAL("([Ljava/lang/String;)V"), cf->pool.entries[curr_method.descriptor_info].val_utf8)) {
             
-            thread->frames[thread->frame_count] = make_frame(&curr_method, &thread->thread_arena); 
+            thread->frames[thread->frame_count] = make_frame(&cf->methods[i], &thread->thread_arena); 
             thread->frames[thread->frame_count++].locals[0] = (svalue) { .reference_value = nullptr };
             return;
         }
     }
+
     ERROR_NCONDITION("Could not resolve main method",
                     exit(EXIT_FAILURE));
 }
@@ -173,17 +175,17 @@ void exec_frame(jvm_thread* thread, const jvm_class_file* cf) {
     for (; frame->program_counter < code_length;) {
         u8 byte = get_next_byte(frame);
         switch (resolve_opcode(byte)) {
-            case iconst_n: handle_iconst(frame, byte);
-            case bipush: handle_bipush(frame);
-            case ldc: handle_ldc(frame, cf); 
-            case sipush: handle_sipush(frame);
-            case iload: handle_iload(frame);
-            case iload_n: handle_iloadn(frame, byte);
-            case istore: handle_istore(frame);
-            case istore_n: handle_istoren(frame, byte);
-            case iadd: handle_iadd(frame);
-            case ireturn: handle_ireturn(thread);
-            case invokestatic: handle_invokestatic(thread, cf);
+            case iconst_n: handle_iconst(frame, byte); break;
+            case bipush: handle_bipush(frame); break;
+            case ldc: handle_ldc(frame, cf); break;
+            case sipush: handle_sipush(frame); break;
+            case iload: handle_iload(frame); break;
+            case iload_n: handle_iloadn(frame, byte); break; 
+            case istore: handle_istore(frame); break;
+            case istore_n: handle_istoren(frame, byte); break;
+            case iadd: handle_iadd(frame); break;
+            case ireturn: handle_ireturn(thread); break;
+            case invokestatic: handle_invokestatic(thread, cf); break;
             case UNKOWN_OPCODE: ERROR_NCONDITION("Unknown opcode", exit(EXIT_FAILURE));  
         }
     }
@@ -210,12 +212,15 @@ void handle_ldc(jvm_stack_frame* frame, const jvm_class_file* cf) {
     switch (entry.tag) {
         case TYPE_UTF8:
             value.reference_value = &entry.val_utf8;
-        case TYPE_INTEGER:
+            break;    
+    case TYPE_INTEGER:
             i32 signed_val = (i32) entry.val_32;
             value.integer_value = signed_val;
+            break;
         case TYPE_FLOAT:
             f32 result = (f32) entry.val_32;
             value.float_value = result;
+            break;
         default: ERROR_NCONDITION("Could not handle \"ldc\" opcode ", exit(EXIT_FAILURE)); 
     }
 
@@ -286,30 +291,32 @@ void handle_invokestatic(jvm_thread* thread, const jvm_class_file* cf) {
                 "Invalid index, could not locate method desc.", exit(EXIT_FAILURE));
     
     jr_string_view desc = cf->pool.entries[desc_index].val_utf8;
-    jvm_member method_called;
+    jvm_member* method_called;
     for (usz i = 0; i < cf->method_count; i++) {
         if (sv_equals(desc,
             cf->pool.entries[cf->methods[i].descriptor_info].val_utf8) 
             && sv_equals(name, cf->pool.entries[cf->methods[i].name_index].val_utf8)) {
-            method_called = cf->methods[i];
+            method_called = &cf->methods[i];
         }
     }
     method_signature_return sig = {0};
     for (usz i = 1; desc.data[i] != ')' && i < desc.size; i++) {
         switch (desc.data[i]) {
-            case 'I': { if (sig.pos <= 255) sig.parameters[sig.pos++].kind = SLOT_INTEGER; }  
+            case 'I': { if (sig.pos <= 255) sig.parameters[sig.pos++].kind = SLOT_INTEGER; break;}  
             case 'D': { 
                 if (sig.pos <= 254) sig.parameters[sig.pos].kind = SLOT_DOUBLE;
                 sig.pos += 2;
+                break;
             }
-            case 'B': { if (sig.pos <= 255) sig.parameters[sig.pos++].kind = SLOT_BYTE; }
-            case 'C': { if (sig.pos <= 255) sig.parameters[sig.pos++].kind = SLOT_CHAR; }
-            case 'S': { if (sig.pos <= 255) sig.parameters[sig.pos++].kind = SLOT_SHORT; }
-            case 'Z': { if (sig.pos <= 255) sig.parameters[sig.pos++].kind = SLOT_BOOLEAN; }
-            case 'F': { if (sig.pos <= 255) sig.parameters[sig.pos++].kind = SLOT_FLOAT; }
+            case 'B': { if (sig.pos <= 255) sig.parameters[sig.pos++].kind = SLOT_BYTE; break; }
+            case 'C': { if (sig.pos <= 255) sig.parameters[sig.pos++].kind = SLOT_CHAR; break; }
+            case 'S': { if (sig.pos <= 255) sig.parameters[sig.pos++].kind = SLOT_SHORT; break; }
+            case 'Z': { if (sig.pos <= 255) sig.parameters[sig.pos++].kind = SLOT_BOOLEAN; break; }
+            case 'F': { if (sig.pos <= 255) sig.parameters[sig.pos++].kind = SLOT_FLOAT; break; }
             case 'J': {
                 if (sig.pos <= 254) sig.parameters[sig.pos].kind = SLOT_DOUBLE;
                 sig.pos += 2;
+                break;
             }
             case 'L': {
                 if (sig.pos <= 255) {
@@ -321,11 +328,12 @@ void handle_invokestatic(jvm_thread* thread, const jvm_class_file* cf) {
                     }
                     sig.pos++;
                 }
+                break;
             }
                                                 
         }
     }
-    thread->frames[thread->frame_count++] = make_frame(&method_called, &thread->thread_arena);
+    thread->frames[thread->frame_count++] = make_frame(method_called, &thread->thread_arena);
     for (usz i = 0; i < sig.pos; i++) {
         svalue sv = pop_svalue(frame);
         peek_current_frame(thread)->locals[i] = sv;

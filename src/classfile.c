@@ -187,8 +187,7 @@ void conpool_append(jvm_constant_pool* conpool, constant_pool_entry entry) {
 
 void cf_parse_conpool(jvm_class_file* cf) {
    for (usz i = 1; i < cf->header.constant_pool_count; i++) {
-        u8 tag = cf->bytecode.data[i];
-        cf->pos++;
+        u8 tag = cf->bytecode.data[cf->pos++];
         ConstantType entag = get_type(tag);
         constant_pool_entry entry = { .tag = entag };
         bool is64 = false;
@@ -201,7 +200,8 @@ void cf_parse_conpool(jvm_class_file* cf) {
                 entry.val_utf8 = parsed_utf8;
                 break;
             }
-
+            case TYPE_DYNAMIC:
+            case TYPE_INVOKEDYNAMIC:
             case TYPE_FIELDREF:
             case TYPE_METHODREF:
             case TYPE_INTERFACE_METHODREF:
@@ -233,11 +233,9 @@ void cf_parse_conpool(jvm_class_file* cf) {
                 break;
             }
             case TYPE_METHODHANDLE: {
-                jvm_method_handle handle = {
-                    .kind = cf->bytecode.data[cf->pos++],
-                    .index = parse_u16(cf)
-                };
-                
+                jvm_method_handle handle = {0};
+                handle.kind = cf->bytecode.data[cf->pos++];
+                handle.index = parse_u16(cf);
                 entry.method_handle = handle;
                 break;
             }
@@ -317,9 +315,8 @@ jvm_member make_method(jvm_class_file *cf){
             for (usz i = 0; i < member.code.code_length; i++) {
                 member.code.code_bytes[i] = cf->bytecode.data[cf->pos++];
             }
-        } 
-
-
+        }
+        cf->pos = prev_pos + length; 
     member.attributes[i] = make_attribute(prev_pos, name_index, length);
 
     }

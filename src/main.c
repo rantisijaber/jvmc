@@ -36,16 +36,7 @@ int main(int argc, char** args) {
         .size = size
     };
     
-    
-    JVM jvm = {
-        .cf = {
-            .allocator = make_allocator(arena, GiB(1)), //testing only
-            .bytecode = sv
-        }
-    };
-    
-    parse_bytecode(&jvm);
-
+    JVM jvm = {0};   
+    do_the_thing(&jvm, sv);
     return 0; 
-
 }
