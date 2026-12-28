@@ -308,7 +308,7 @@ void handle_invokestatic(jvm_thread* thread, const jvm_class_file* cf) {
                 "Invalid index, could not locate method desc.", exit(EXIT_FAILURE));
     
     jr_string_view desc = cf->pool.entries[desc_index].val_utf8;
-    jvm_member* method_called;
+    jvm_member* method_called = nullptr;
     for (usz i = 0; i < cf->method_count; i++) {
         if (sv_equals(desc,
             cf->pool.entries[cf->methods[i].descriptor_info].val_utf8) 
@@ -316,6 +316,7 @@ void handle_invokestatic(jvm_thread* thread, const jvm_class_file* cf) {
             method_called = &cf->methods[i];
         }
     }
+    ERROR_CHECK(method_called == nullptr, "Could not find called method", exit(EXIT_FAILURE));
     method_signature_return sig = {0};
     set_signature(&sig, desc);
     thread->frames[thread->frame_count++] = make_frame(method_called, &thread->thread_arena);
