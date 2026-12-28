@@ -5,42 +5,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#define MAX_PARAM_COUNT 255
-
-typedef enum {
-    SLOT_BYTE,
-    SLOT_CHAR,
-    SLOT_SHORT,
-    SLOT_INTEGER,
-    SLOT_BOOLEAN,
-    SLOT_LONG,
-    SLOT_DOUBLE,
-    SLOT_FLOAT,
-    SLOT_OBJECT,
-    SLOT_ARRAY,
-    
-    SLOT_VOID,
-} slot_kind;
-
-typedef struct {
-    usz depth;
-    slot_kind array_of_kind;
-} array_j;
-
-typedef struct {
-    slot_kind kind; 
-    union {
-        array_j arr;
-        jr_string_view load;
-    } special_type_info;
-} method_slot;
-
-typedef struct {
-    usz pos;
-    method_slot return_s;
-    method_slot parameters[MAX_PARAM_COUNT];
-} method_signature_return;
-
 
 //
 //
@@ -279,6 +243,47 @@ void handle_iadd(jvm_stack_frame* frame) {
 
     printf("added value: %d\n", frame->opstack->integer_value);
 }
+
+void handle_isub(jvm_stack_frame* frame) {
+    svalue sec = pop_svalue(frame);
+    svalue first = pop_svalue(frame);
+
+    push_svalue(frame, (svalue) {
+        .integer_value = first.integer_value - sec.integer_value
+    }); 
+}
+
+void handle_imul(jvm_stack_frame* frame) {
+    svalue sec = pop_svalue(frame);
+    svalue first = pop_svalue(frame);
+
+    push_svalue(frame, (svalue) {
+        .integer_value = first.integer_value * sec.integer_value
+    }); 
+}
+void handle_idiv(jvm_stack_frame* frame) {
+    svalue sec = pop_svalue(frame);
+    svalue first = pop_svalue(frame);
+
+    push_svalue(frame, (svalue) {
+        .integer_value = first.integer_value / sec.integer_value
+    }); 
+}
+void handle_irem(jvm_stack_frame* frame) {
+    svalue sec = pop_svalue(frame);
+    svalue first = pop_svalue(frame);
+
+    push_svalue(frame, (svalue) {
+        .integer_value = first.integer_value %  sec.integer_value
+    }); 
+}
+
+void handle_ineg(jvm_stack_frame* frame) {
+    push_svalue(frame, (svalue) {
+        .integer_value = pop_svalue(frame)  .integer_value * -1
+    });
+}
+
 void handle_invokestatic(jvm_thread* thread, const jvm_class_file* cf) {
     jvm_stack_frame* frame = peek_current_frame(thread);
     u8 fbyte = get_next_byte(frame);
@@ -312,45 +317,71 @@ void handle_invokestatic(jvm_thread* thread, const jvm_class_file* cf) {
         }
     }
     method_signature_return sig = {0};
-    for (usz i = 1; desc.data[i] != ')' && i < desc.size; i++) {
-        switch (desc.data[i]) {
-            case 'I': { if (sig.pos <= 255) sig.parameters[sig.pos++].kind = SLOT_INTEGER; break;}  
-            case 'D': { 
-                if (sig.pos <= 254) sig.parameters[sig.pos].kind = SLOT_DOUBLE;
-                sig.pos += 2;
-                break;
-            }
-            case 'B': { if (sig.pos <= 255) sig.parameters[sig.pos++].kind = SLOT_BYTE; break; }
-            case 'C': { if (sig.pos <= 255) sig.parameters[sig.pos++].kind = SLOT_CHAR; break; }
-            case 'S': { if (sig.pos <= 255) sig.parameters[sig.pos++].kind = SLOT_SHORT; break; }
-            case 'Z': { if (sig.pos <= 255) sig.parameters[sig.pos++].kind = SLOT_BOOLEAN; break; }
-            case 'F': { if (sig.pos <= 255) sig.parameters[sig.pos++].kind = SLOT_FLOAT; break; }
-            case 'J': {
-                if (sig.pos <= 254) sig.parameters[sig.pos].kind = SLOT_DOUBLE;
-                sig.pos += 2;
-                break;
-            }
-            case 'L': {
-                if (sig.pos <= 255) {
-                    sig.parameters[sig.pos].kind = SLOT_OBJECT;
-                    sig.parameters[sig.pos].special_type_info.load.data = desc.data + ++i;
-                    while (i < desc.size 
-                        && desc.data[i] != ')' && desc.data[i++] != ';') {
-                        sig.parameters[sig.pos].special_type_info.load.size++; 
-                    }
-                    sig.pos++;
-                }
-                break;
-            }
-        }
-    }
-    
+    set_signature(&sig, desc);
     thread->frames[thread->frame_count++] = make_frame(method_called, &thread->thread_arena);
     for (usz i = 0; i < sig.pos; i++) {
         svalue sv = pop_svalue(frame);
         peek_current_frame(thread)->locals[sig.pos - 1 - i] = sv;
     }
 
+}
+
+void set_signature(method_signature_return* sig, jr_string_view desc) {
+    usz i = 1;
+
+    for (; desc.data[i] != ')' && i < desc.size; i++) {
+        switch (desc.data[i]) {
+            case 'I': { if (sig->pos <= 255) sig->parameters[sig->pos++].kind = SLOT_INTEGER; break;}  
+            case 'D': { 
+                if (sig->pos <= 254) sig->parameters[sig->pos].kind = SLOT_DOUBLE;
+                sig->pos += 2;
+                break;
+            }
+            case 'B': { if (sig->pos <= 255) sig->parameters[sig->pos++].kind = SLOT_BYTE; break; }
+            case 'C': { if (sig->pos <= 255) sig->parameters[sig->pos++].kind = SLOT_CHAR; break; }
+            case 'S': { if (sig->pos <= 255) sig->parameters[sig->pos++].kind = SLOT_SHORT; break; }
+            case 'Z': { if (sig->pos <= 255) sig->parameters[sig->pos++].kind = SLOT_BOOLEAN; break; }
+            case 'F': { if (sig->pos <= 255) sig->parameters[sig->pos++].kind = SLOT_FLOAT; break; }
+            case 'J': {
+                if (sig->pos <= 254) sig->parameters[sig->pos].kind = SLOT_LONG;
+                sig->pos += 2;
+                break;
+            }
+            case 'L': {
+                if (sig->pos <= 255) {
+                    sig->parameters[sig->pos].kind = SLOT_OBJECT;
+                    sig->parameters[sig->pos].special_type_info.load.data = desc.data + ++i;
+                    while (i < desc.size 
+                        && desc.data[i] != ')' && desc.data[i++] != ';') {
+                        sig->parameters[sig->pos].special_type_info.load.size++; 
+                    }
+                    sig->pos++;
+                }
+                break;
+            }
+        }
+        
+    }
+    for (; i < desc.size; i++) {
+        switch (desc.data[i]) {
+            case 'I': { sig->return_s.kind = SLOT_INTEGER; break; }  
+            case 'D': { sig->return_s.kind = SLOT_DOUBLE; break; }
+            case 'B': { sig->return_s.kind = SLOT_BYTE; break; }
+            case 'C': { sig->return_s.kind = SLOT_CHAR; break; }
+            case 'S': { sig->return_s.kind = SLOT_SHORT; break; }
+            case 'Z': {  sig->return_s.kind = SLOT_BOOLEAN; break;  }
+            case 'F': {  sig->return_s.kind = SLOT_FLOAT; break; } 
+            case 'J': {  sig->return_s.kind = SLOT_LONG; break; }
+            case 'L': {
+                sig->return_s.kind = SLOT_OBJECT;
+                sig->return_s.special_type_info.load.data = desc.data + ++i;
+                while (i < desc.size) {
+                    sig->return_s.special_type_info.load.size++;
+                }
+                break;
+            }
+        }
+    }
 }
 
 void handle_ireturn(jvm_thread* thread) {

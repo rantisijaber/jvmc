@@ -5,6 +5,7 @@
 #include "classfile.h"
 
 constexpr usz MAX_FRAME_COUNT = 10'000;
+constexpr usz MAX_PARAM_COUNT = 255;
 
 typedef enum {
     iconst_n,
@@ -51,6 +52,41 @@ typedef struct {
 } jvm_interp;
 
 
+typedef enum {
+    SLOT_BYTE,
+    SLOT_CHAR,
+    SLOT_SHORT,
+    SLOT_INTEGER,
+    SLOT_BOOLEAN,
+    SLOT_LONG,
+    SLOT_DOUBLE,
+    SLOT_FLOAT,
+    SLOT_OBJECT,
+    SLOT_ARRAY,
+    
+    SLOT_VOID,
+} slot_kind;
+
+typedef struct {
+    usz depth;
+    slot_kind array_of_kind;
+} array_j;
+
+typedef struct {
+    slot_kind kind; 
+    union {
+        array_j arr;
+        jr_string_view load;
+    } special_type_info;
+} method_slot;
+
+typedef struct {
+    usz pos;
+    method_slot return_s;
+    method_slot parameters[MAX_PARAM_COUNT];
+} method_signature_return;
+
+
 
 void interp_loop(const jvm_class_file* cf);
 
@@ -75,9 +111,16 @@ void handle_iloadn(jvm_stack_frame* frame, u8 byte);
 void handle_istore(jvm_stack_frame* frame);
 void handle_istoren(jvm_stack_frame* frame, u8 byte);
 void handle_iadd(jvm_stack_frame* frame);
+void handle_isub(jvm_stack_frame* frame);
+void handle_imul(jvm_stack_frame* frame);
+void handle_idiv(jvm_stack_frame* frame);
+void handle_irem(jvm_stack_frame* frame);
+void handle_ineg(jvm_stack_frame* frame);
 void handle_invokestatic(jvm_thread* thread, const jvm_class_file* cf);
 void handle_ireturn(jvm_thread* thread);
 
+
+void set_signature(method_signature_return* sig, jr_string_view desc); 
 
 #endif 
 
