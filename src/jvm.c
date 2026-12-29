@@ -5,7 +5,8 @@
 
 void do_the_thing(JVM *jvm, jr_string_view bytecode) {
     jvm->cf = (jvm_classfile) { 
-        .allocator = make_allocator(arena, GiB(1)),
+        .allocator = make_allocator(arena, sizeof(jvm_classfile) 
+                                    * 2),
         .bytecode = bytecode 
     };
     jvm->interp = (jvm_interp) {
