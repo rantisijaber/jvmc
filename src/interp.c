@@ -4,7 +4,7 @@
 #include "jr_utils.h"
 #include <stdio.h>
 #include <stdlib.h>
-
+#include "jvm.h"
 
 //
 //
@@ -77,14 +77,16 @@ svalue pop_svalue(jvm_stack_frame* frame) {
     return frame->opstack[--frame->stack_pointer];
 }
 
-void interp_loop(const jvm_class_file* cf) {
-    jvm_thread thread = make_thread();
-    push_main(&thread, cf);
-    while (thread.frame_count != 0) {
-        exec_frame(&thread, cf);
+void interp_loop(JVM* jvm) {
+    
+    jvm->interp.threads[jvm->interp.thread_count++] = make_thread();
+    jvm_thread* thread = &jvm->interp.threads[0];
+    push_main(thread, &jvm->cf);
+    while (thread->frame_count != 0) {
+        exec_frame(thread, &jvm->cf);
     }
 
-    thread_destroy(&thread);
+    thread_destroy(thread);
 }
 
 jvm_thread make_thread(void) {
@@ -118,7 +120,7 @@ jvm_stack_frame make_frame(jvm_member* method,
     return frame;
 }
 
-void push_main(jvm_thread* thread, const jvm_class_file* cf) {
+void push_main(jvm_thread* thread, const jvm_classfile* cf) {
     for (usz i = 0; i < cf->method_count; i++) {
         jvm_member curr_method = cf->methods[i];
         constant_pool_entry entry = cf->pool.entries[curr_method.name_index]; 
@@ -139,7 +141,7 @@ void push_main(jvm_thread* thread, const jvm_class_file* cf) {
 }
 
 
-void exec_frame(jvm_thread* thread, const jvm_class_file* cf) {
+void exec_frame(jvm_thread* thread, const jvm_classfile* cf) {
     jvm_stack_frame* frame = peek_current_frame(thread); 
     usz code_length = frame->method->code.code_length;
     for (; frame->program_counter < code_length;) {
@@ -176,7 +178,7 @@ void handle_bipush(jvm_stack_frame* frame) {
 }
 
 // will have to handle class and methodtype and methodhandle
-void handle_ldc(jvm_stack_frame* frame, const jvm_class_file* cf) {
+void handle_ldc(jvm_stack_frame* frame, const jvm_classfile* cf) {
     u8 value_pool_index = frame->method->code.code_bytes[frame->program_counter++];
     constant_pool_entry entry = cf->pool.entries[value_pool_index];
     svalue value = {0};
@@ -284,7 +286,7 @@ void handle_ineg(jvm_stack_frame* frame) {
     });
 }
 
-void handle_invokestatic(jvm_thread* thread, const jvm_class_file* cf) {
+void handle_invokestatic(jvm_thread* thread, const jvm_classfile* cf) {
     jvm_stack_frame* frame = peek_current_frame(thread);
     u8 fbyte = get_next_byte(frame);
     u8 sbyte = get_next_byte(frame);

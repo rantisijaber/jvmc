@@ -4,17 +4,32 @@
 #include "classfile.h"
 #include "jr_utils.h"
 
-GEN_FMAP_OF(classfile, jr_string_view, jvm_class_file)
+
+GEN_PAIR_OF(registry, jr_string_view, jvm_classfile*)
+
+typedef struct registry_node {
+    struct registry_node* next;
+    registry_pair pair;
+} registry_node;
 
 typedef struct {
-    jr_map classfile_map;
+    registry_node** buckets;
+    usz capacity;
+    usz size;
+} classfile_map;
+
+typedef struct {
+    classfile_map cf_map;
     jr_string_view load_from;
+    jr_allocator allocator;
 } jvm_classfile_registry;
 
 
-
-
-
+classfile_map make_cf_map(usz capacity, jr_allocator* allocator);
+jvm_classfile* cf_map_get(classfile_map* map, jr_string_view key);
+void cf_map_put(jvm_classfile_registry* registry, jr_string_view key, jvm_classfile* cf);
+void registry_init(jvm_classfile_registry* registry, jr_string_view load_from, usz mem);
+void registry_destroy(jvm_classfile_registry* registry);
 
 
 #endif

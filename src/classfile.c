@@ -5,18 +5,18 @@
 #include <stdlib.h>
 #include <stdio.h>
 
-void cf_parse_access_flags(jvm_class_file* cf);
-void cf_parse_header(jvm_class_file* cf);
-void cf_parse_this_super(jvm_class_file* cf);
-void cf_parse_interfaces(jvm_class_file* cf);
-void cf_parse_fields(jvm_class_file* cf);
-void cf_parse_methods(jvm_class_file* cf);
-void cf_parse_conpool(jvm_class_file* cf);
-void cf_parse_attributes(jvm_class_file* cf);
+void cf_parse_access_flags(jvm_classfile* cf);
+void cf_parse_header(jvm_classfile* cf);
+void cf_parse_this_super(jvm_classfile* cf);
+void cf_parse_interfaces(jvm_classfile* cf);
+void cf_parse_fields(jvm_classfile* cf);
+void cf_parse_methods(jvm_classfile* cf);
+void cf_parse_conpool(jvm_classfile* cf);
+void cf_parse_attributes(jvm_classfile* cf);
 
 
 void parse_bytecode(JVM* jvm) {
-    jvm_class_file* cf = &jvm->cf;
+    jvm_classfile* cf = &jvm->cf;
     cf_parse_header(cf);
 // add error check
     void* temp = cf->allocator.allocate(cf->allocator.internal_allocator, sizeof(constant_pool_entry) 
@@ -42,14 +42,14 @@ void parse_bytecode(JVM* jvm) {
 }
 
 
-u16 parse_u16(jvm_class_file* cf) {
+u16 parse_u16(jvm_classfile* cf) {
     u16 result = ((cf->bytecode.data[cf->pos] & 0xFFFF) << 8)
                 | (cf->bytecode.data[cf->pos + 1] & 0xFFFF);
     cf->pos += 2;
     return result;
 }
 
-u32 parse_u32(jvm_class_file* cf) {
+u32 parse_u32(jvm_classfile* cf) {
     return ((parse_u16(cf) & 0xFFFFFFF) << 16)
             | (parse_u16(cf) & 0xFFFFFFFF);
 }
@@ -57,7 +57,7 @@ u32 parse_u32(jvm_class_file* cf) {
 
 
 
-void cf_parse_header(jvm_class_file* cf) {
+void cf_parse_header(jvm_classfile* cf) {
     cf->header.magic_number = parse_u32(cf);
     ERROR_CHECK(cf->header.magic_number != 0xCAFEBABE, "Invalid magic number", exit(EXIT_FAILURE));
     cf->header.minor = parse_u16(cf);
@@ -65,7 +65,7 @@ void cf_parse_header(jvm_class_file* cf) {
     cf->header.constant_pool_count = parse_u16(cf);
 }
 
-void cf_parse_this_super(jvm_class_file* cf) {
+void cf_parse_this_super(jvm_classfile* cf) {
     u16 this_class = parse_u16(cf);
     ERROR_CHECK(cf->pool.entries[this_class].tag != TYPE_CLASS, 
             "Invalid this_class tag", exit(EXIT_FAILURE));
@@ -82,7 +82,7 @@ void cf_parse_this_super(jvm_class_file* cf) {
 }
 
 
-void cf_parse_interfaces(jvm_class_file* cf) {
+void cf_parse_interfaces(jvm_classfile* cf) {
     u16 interface_count = parse_u16(cf);
     u16* interface_indices = (u16 *)cf->allocator.allocate(cf->allocator.internal_allocator, (sizeof(u16) * interface_count));
     for (usz i = 0; i < interface_count; i++) {
@@ -96,7 +96,7 @@ void cf_parse_interfaces(jvm_class_file* cf) {
 
 }
 
-bool check_field_flags(u16 flags, jvm_class_file* cf) {
+bool check_field_flags(u16 flags, jvm_classfile* cf) {
     if ((flags & FIELD_PUBLIC) || (flags & FIELD_PRIVATE)
         || (flags & FIELD_PROTECTED)) {
             if (!((flags & FIELD_PUBLIC) ^ (flags & FIELD_PROTECTED) ^ (flags & FIELD_PRIVATE)) 
@@ -115,7 +115,7 @@ bool check_field_flags(u16 flags, jvm_class_file* cf) {
     return true;
 }
 
-// bool check_field_flags(u16 flags, jvm_class_file* cf) {
+// bool check_field_flags(u16 flags, jvm_classfile* cf) {
 //     if ((flags & 1) || ((flags >> 1) & 1)
 //         || (flags >> 2) & 1) {
 //             if (!((flags & 1) ^ ((flags >> 1) & 1)
@@ -135,7 +135,7 @@ bool check_field_flags(u16 flags, jvm_class_file* cf) {
 // }
 //
 //
-jvm_member make_field(jvm_class_file *cf){
+jvm_member make_field(jvm_classfile *cf){
     jvm_member member = {0};
     member.m_access_flags = parse_u16(cf);
     ERROR_CHECK(!check_field_flags(member.m_access_flags, cf),
@@ -166,7 +166,7 @@ jvm_member make_field(jvm_class_file *cf){
 
 
 
-void cf_parse_fields(jvm_class_file* cf) {
+void cf_parse_fields(jvm_classfile* cf) {
     cf->field_count = parse_u16(cf);
     void* temp = cf->allocator.allocate(cf->allocator.internal_allocator, sizeof(jvm_member) * cf->field_count);
     ERROR_CHECK(temp == nullptr, "Could not alloc memory", exit(EXIT_FAILURE));
@@ -185,7 +185,7 @@ void conpool_append(jvm_constant_pool* conpool, constant_pool_entry entry) {
 
 
 
-void cf_parse_conpool(jvm_class_file* cf) {
+void cf_parse_conpool(jvm_classfile* cf) {
    for (usz i = 1; i < cf->header.constant_pool_count; i++) {
         u8 tag = cf->bytecode.data[cf->pos++];
         ConstantType entag = get_type(tag);
@@ -253,7 +253,7 @@ void cf_parse_conpool(jvm_class_file* cf) {
     } 
 }
 
-bool check_method_flags(u16 flags, jvm_class_file* cf) {
+bool check_method_flags(u16 flags, jvm_classfile* cf) {
     if ((flags & 1) || ((flags >> 1) & 1)
         || ((flags >> 2) & 1)) {
             if (!((flags & 1) ^ ((flags >> 1) & 1)
@@ -277,7 +277,7 @@ bool check_method_flags(u16 flags, jvm_class_file* cf) {
     return true;
 }
 
-jvm_member make_method(jvm_class_file *cf){
+jvm_member make_method(jvm_classfile *cf){
     jvm_member member = {.kind = METHOD};
     member.m_access_flags = parse_u16(cf);
     ERROR_CHECK(!check_method_flags(member.m_access_flags, cf),
@@ -324,7 +324,7 @@ jvm_member make_method(jvm_class_file *cf){
     return member;    
 }
 
-void cf_parse_methods(jvm_class_file *cf) {
+void cf_parse_methods(jvm_classfile *cf) {
     cf->method_count = parse_u16(cf);
 
     void* temp = cf->allocator.allocate(cf->allocator.internal_allocator, sizeof(jvm_member) * cf->method_count);
@@ -338,7 +338,7 @@ void cf_parse_methods(jvm_class_file *cf) {
 }
 
 
-void cf_parse_attributes(jvm_class_file* cf) {
+void cf_parse_attributes(jvm_classfile* cf) {
     cf->attribute_count = parse_u16(cf);
 
     void* temp = cf->allocator.allocate(cf->allocator.internal_allocator, sizeof(jvm_attribute) * cf->attribute_count);
@@ -355,7 +355,7 @@ void cf_parse_attributes(jvm_class_file* cf) {
     }
 }
 
-void cf_parse_access_flags(jvm_class_file* cf){
+void cf_parse_access_flags(jvm_classfile* cf){
     u16 flags = parse_u16(cf);
     if (flags & CLASS_INTERFACE) {
         ERROR_CHECK(!(flags & CLASS_ABSTRACT), 

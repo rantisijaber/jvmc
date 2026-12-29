@@ -7,7 +7,7 @@
 typedef struct JVM JVM;
 typedef struct jvm_header jvm_header;
 typedef struct jvm_member jvm_member;
-typedef struct jvm_class_file jvm_class_file;
+typedef struct jvm_classfile jvm_classfile;
 typedef struct jvm_attribute jvm_attribute;
 typedef union jvm_field jvm_field;
 
@@ -109,11 +109,11 @@ struct jvm_member {
 };
 
 
-jvm_member make_member(jvm_class_file* cf);
-u16 parse_m_acc_flags(jvm_class_file* cf); 
+jvm_member make_member(jvm_classfile* cf);
+u16 parse_m_acc_flags(jvm_classfile* cf); 
 
 
-struct jvm_class_file {
+struct jvm_classfile {
     usz pos;
     jvm_header header;
     u16 this_class;
@@ -134,17 +134,17 @@ struct jvm_class_file {
 
 
 
-u16 parse_u16(jvm_class_file* cf);
-u32 parse_u32(jvm_class_file* cf);
+u16 parse_u16(jvm_classfile* cf);
+u32 parse_u32(jvm_classfile* cf);
 
-void cf_parse_access_flags(jvm_class_file* cf);
-void cf_init(jvm_class_file* cf, jr_string_view bytecode);
+void cf_parse_access_flags(jvm_classfile* cf);
+void cf_init(jvm_classfile* cf, jr_string_view bytecode);
 void parse_bytecode(JVM* jvm);
-void cf_destroy(jvm_class_file* cf);
+void cf_destroy(jvm_classfile* cf);
 
 
 
-void cf_display(jvm_class_file* cf);
+void cf_display(jvm_classfile* cf);
 
 
 #endif
