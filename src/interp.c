@@ -78,9 +78,11 @@ svalue pop_svalue(jvm_stack_frame* frame) {
 }
 
 void interp_loop(JVM* jvm) {
-    
-    jvm->interp.threads[jvm->interp.thread_count++] = make_thread();
-    jvm_thread* thread = &jvm->interp.threads[0];
+    jvm_interp* interp = &jvm->interp;
+    interp->threads = interp->interp_arena.allocate(
+                interp->interp_arena.internal_allocator, sizeof(jvm_thread));
+    interp->threads[interp->thread_count++] = make_thread();
+    jvm_thread* thread = &interp->threads[0];
     push_main(thread, &jvm->cf);
     while (thread->frame_count != 0) {
         exec_frame(thread, &jvm->cf);

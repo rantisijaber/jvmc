@@ -6,6 +6,7 @@
 
 constexpr usz MAX_FRAME_COUNT = 10'000;
 constexpr usz MAX_PARAM_COUNT = 255;
+constexpr usz MAX_THREAD_COUNT = 64;
 
 typedef enum {
     iconst_n,
@@ -49,6 +50,7 @@ typedef struct {
 typedef struct {
     jvm_thread* threads;
     usz thread_count;
+    jr_allocator interp_arena;
 } jvm_interp;
 
 
