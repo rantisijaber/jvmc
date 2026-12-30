@@ -10,7 +10,7 @@
 
 int main(int argc, char** args) { 
     JVM jvm = {0}; 
-    registry_init(&jvm.registry, SV_LITERAL("Empty until i figure it out"), MiB(64));
+    registry_init(&jvm.registry, SV_LITERAL("Empty until i figure it out"), MiB(8));
     ERROR_CHECK(argc != 2, "Invalid number of arguments", return 1);
 
     const char* filename = args[1];
