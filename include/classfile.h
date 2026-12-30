@@ -139,7 +139,7 @@ u32 parse_u32(jvm_classfile* cf);
 
 void cf_parse_access_flags(jvm_classfile* cf);
 void cf_init(jvm_classfile* cf, jr_string_view bytecode);
-void parse_bytecode(JVM* jvm);
+void parse_bytecode(jvm_classfile* cf);
 void cf_destroy(jvm_classfile* cf);
 
 

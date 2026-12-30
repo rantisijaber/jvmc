@@ -15,8 +15,7 @@ void cf_parse_conpool(jvm_classfile* cf);
 void cf_parse_attributes(jvm_classfile* cf);
 
 
-void parse_bytecode(JVM* jvm) {
-    jvm_classfile* cf = &jvm->cf;
+void parse_bytecode(jvm_classfile* cf) {
     cf_parse_header(cf);
 // add error check
     void* temp = cf->allocator.allocate(cf->allocator.internal_allocator, sizeof(constant_pool_entry) 

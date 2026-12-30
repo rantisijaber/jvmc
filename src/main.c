@@ -1,19 +1,21 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include "jr_utils.h"
 #include "jvm.h"
-
+#include "registry.h"
 
 #if !defined(__STDC_VERSION__) || __STDC_VERSION__ < 202311L
     #error "use modern C buddy"
 #endif
 
 int main(int argc, char** args) { 
-
+    JVM jvm = {0}; 
+    registry_init(&jvm.registry, SV_LITERAL("Empty until i figure it out"), MiB(64));
     ERROR_CHECK(argc != 2, "Invalid number of arguments", return 1);
 
     const char* filename = args[1];
 
-    void* file = fopen(filename, "rb");
+    FILE* file = fopen(filename, "rb");
     
     ERROR_CHECK(file == nullptr, "Could not open .class file",return 1);
 
@@ -32,11 +34,10 @@ int main(int argc, char** args) {
     fclose(file);
 
     jr_string_view sv = {
-        .data = (const u8 *)buffer,
+        .data = buffer,
         .size = size
     };
     
-    JVM jvm = {0};   
     do_the_thing(&jvm, sv);
     return 0; 
 }
