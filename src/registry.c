@@ -87,6 +87,7 @@ jvm_classfile load_classfile_from_disk(jr_string_view class, jvm_classfile_regis
     cf->bytecode = classfile_as_sv;
     cf->allocator = make_allocator(arena, sizeof(jvm_classfile) * 2);
     parse_bytecode(cf);
+    cf_map_put(registry, class, cf);
     return registry->loaded_classfiles[registry->loaded_classfile_count++];
 }
 
